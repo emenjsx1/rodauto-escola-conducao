@@ -15,7 +15,8 @@ import { ClassData } from '@/hooks/use-student-classes';
 interface ClassRecord extends ClassData {
     full_name: string;
     student_code: string;
-    category: string; // Adicionado
+    category: string;
+    theoretical_classes_count: number; // Adicionado
 }
 
 const getClassStatusBadge = (status: ClassData['status']) => {
@@ -45,7 +46,7 @@ const ClassesTable: React.FC = () => {
     setIsLoading(true);
     try {
       // Busca aulas e faz JOIN com a tabela enrollments para obter nome, código e CATEGORIA do aluno
-      const { data, error } = await supabase
+      const { data: classesData, error: classesError } = await supabase
         .from('classes')
         .select(`
             *,
@@ -53,14 +54,34 @@ const ClassesTable: React.FC = () => {
         `)
         .order('class_date', { ascending: true });
 
-      if (error) throw error;
+      if (classesError) throw classesError;
+
+      const enrollmentIds = classesData.map(c => c.enrollment_id);
+      
+      // Busca a contagem de aulas concluídas para todos os alunos envolvidos
+      const { data: allClasses, error: allClassesError } = await supabase
+        .from('classes')
+        .select('enrollment_id, class_type, status')
+        .in('enrollment_id', enrollmentIds)
+        .eq('status', 'concluida');
+
+      if (allClassesError) throw allClassesError;
+
+      const theoreticalCounts = allClasses.reduce((acc, c) => {
+          if (c.class_type === 'teorica') {
+              acc[c.enrollment_id] = (acc[c.enrollment_id] || 0) + 1;
+          }
+          return acc;
+      }, {} as Record<string, number>);
+
 
       // Mapeia os dados para o formato ClassRecord
-      const records: ClassRecord[] = data.map((item: any) => ({
+      const records: ClassRecord[] = classesData.map((item: any) => ({
         ...item,
         full_name: item.enrollments.full_name,
         student_code: item.enrollments.student_code,
-        category: item.enrollments.category, // Mapeando a categoria
+        category: item.enrollments.category,
+        theoretical_classes_count: theoreticalCounts[item.enrollment_id] || 0, // Adicionando a contagem
       }));
 
       setClasses(records);
@@ -153,7 +174,8 @@ const ClassesTable: React.FC = () => {
               <TableHead>Data/Hora</TableHead>
               <TableHead>Aluno</TableHead>
               <TableHead>Código</TableHead>
-              <TableHead>Cat.</TableHead> {/* Nova Coluna */}
+              <TableHead>Cat.</TableHead>
+              <TableHead className="text-center">Aulas T. Concluídas</TableHead> {/* Nova Coluna */}
               <TableHead>Tipo</TableHead>
               <TableHead>Tópico</TableHead>
               <TableHead>Status</TableHead>
@@ -163,7 +185,7 @@ const ClassesTable: React.FC = () => {
           <TableBody>
             {classes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                   Nenhuma aula agendada.
                 </TableCell>
               </TableRow>
@@ -176,7 +198,12 @@ const ClassesTable: React.FC = () => {
                   <TableCell>{c.full_name}</TableCell>
                   <TableCell className="font-mono text-sm">{c.student_code}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">Cat. {c.category}</Badge> {/* Exibindo Categoria */}
+                    <Badge variant="secondary">Cat. {c.category}</Badge>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Badge variant={c.theoretical_classes_count >= 40 ? 'success' : 'destructive'}>
+                        {c.theoretical_classes_count}/40
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <Badge variant={c.class_type === 'teorica' ? 'default' : 'outline'} className={c.class_type === 'pratica' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}>

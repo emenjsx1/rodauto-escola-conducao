@@ -69,56 +69,57 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
   // Efeito para buscar o ID da inscrição, status de pagamento e contagem de aulas
   useEffect(() => {
     const code = studentCodeInput.trim().toUpperCase();
-    if (code.length > 4) {
+    // Se estiver editando, usamos o ID da inscrição para buscar os dados
+    const idToSearch = initialData?.enrollment_id || (watchedEnrollmentId.length > 0 ? watchedEnrollmentId : null);
+
+    if (code.length > 4 || idToSearch) {
       const searchStudent = async () => {
         setIsSearchingStudent(true);
         setStudentInfo(null);
-        setValue('enrollment_id', '');
-
-        try {
-          const { data, error } = await supabase
+        
+        let query = supabase
             .from('enrollments')
             .select(`
                 id, full_name, payment_status, total_price, amount_paid, theoretical_exam_status,
                 classes(class_type, status)
-            `)
-            .eq('student_code', code)
-            .single();
-
-          if (error && error.code === 'PGRST116') {
-            setStudentInfo({ name: 'Código não encontrado.', isFullyPaid: false, theoreticalCount: 0, theoreticalApproved: false });
-            toast.warning('Código de estudante não encontrado.');
-            return;
-          }
-          if (error) throw error;
-
-          const isFullyPaid = data.amount_paid >= data.total_price && data.payment_status === 'approved';
-          const theoreticalCount = data.classes.filter((c: any) => c.class_type === 'teorica' && c.status === 'concluida').length;
-          const theoreticalApproved = data.theoretical_exam_status === 'approved';
-
-          setStudentInfo({ 
-              name: data.full_name, 
-              isFullyPaid, 
-              theoreticalCount,
-              theoreticalApproved
-          });
-          setValue('enrollment_id', data.id, { shouldValidate: true });
-        } catch (err) {
-          console.error('Erro ao buscar aluno:', err);
-          setStudentInfo({ name: 'Erro na busca.', isFullyPaid: false, theoreticalCount: 0, theoreticalApproved: false });
-        } finally {
-          setIsSearchingStudent(false);
+            `);
+        
+        if (initialData) {
+            query = query.eq('id', initialData.enrollment_id);
+        } else {
+            query = query.eq('student_code', code);
         }
-      };
-      
-      // Se for edição, não precisa buscar novamente, a menos que o código mude
-      if (!initialData || initialData.student_code !== code) {
-        searchStudent();
+        
+        const { data, error } = await query.single();
+
+        if (error && error.code === 'PGRST116') {
+          setStudentInfo({ name: 'Código não encontrado.', isFullyPaid: false, theoreticalCount: 0, theoreticalApproved: false });
+          toast.warning('Código de estudante não encontrado.');
+          setValue('enrollment_id', '');
+          return;
+        }
+        if (error) throw error;
+
+        const isFullyPaid = data.amount_paid >= data.total_price && data.payment_status === 'approved';
+        const theoreticalCount = data.classes.filter((c: any) => c.class_type === 'teorica' && c.status === 'concluida').length;
+        const theoreticalApproved = data.theoretical_exam_status === 'approved';
+
+        setStudentInfo({ 
+            name: data.full_name, 
+            isFullyPaid, 
+            theoreticalCount,
+            theoreticalApproved
+        });
+        setValue('enrollment_id', data.id, { shouldValidate: true });
+        setStudentCodeInput(data.student_code); // Garante que o input reflita o código se a busca foi por ID
       }
-    } else if (!initialData) {
+      
+      searchStudent();
+    } else {
         setStudentInfo(null);
         setValue('enrollment_id', '');
     }
+    setIsSearchingStudent(false);
   }, [studentCodeInput, initialData, setValue]);
 
   const handleDateChange = (date: Date | undefined) => {
@@ -142,10 +143,11 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
     setValue('class_date', date, { shouldValidate: true });
   };
   
+  // Regra de Bloqueio: Aulas Práticas
   const isReadyToSchedulePractical = studentInfo?.isFullyPaid && studentInfo?.theoreticalApproved && studentInfo.theoreticalCount >= 40;
   const isPracticalBlocked = watchedClassType === 'pratica' && !isReadyToSchedulePractical;
   
-  // Se for edição, não bloqueamos, apenas avisamos
+  // Bloqueia o formulário se for uma nova aula prática e as condições não forem atendidas
   const isBlocked = !initialData && isPracticalBlocked;
 
   return (
