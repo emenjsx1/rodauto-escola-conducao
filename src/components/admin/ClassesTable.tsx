@@ -15,6 +15,7 @@ import { ClassData } from '@/hooks/use-student-classes';
 interface ClassRecord extends ClassData {
     full_name: string;
     student_code: string;
+    category: string; // Adicionado
 }
 
 const getClassStatusBadge = (status: ClassData['status']) => {
@@ -43,12 +44,12 @@ const ClassesTable: React.FC = () => {
   const fetchClasses = async () => {
     setIsLoading(true);
     try {
-      // Busca aulas e faz JOIN com a tabela enrollments para obter nome e código do aluno
+      // Busca aulas e faz JOIN com a tabela enrollments para obter nome, código e CATEGORIA do aluno
       const { data, error } = await supabase
         .from('classes')
         .select(`
             *,
-            enrollments (full_name, student_code)
+            enrollments (full_name, student_code, category)
         `)
         .order('class_date', { ascending: true });
 
@@ -59,6 +60,7 @@ const ClassesTable: React.FC = () => {
         ...item,
         full_name: item.enrollments.full_name,
         student_code: item.enrollments.student_code,
+        category: item.enrollments.category, // Mapeando a categoria
       }));
 
       setClasses(records);
@@ -151,6 +153,7 @@ const ClassesTable: React.FC = () => {
               <TableHead>Data/Hora</TableHead>
               <TableHead>Aluno</TableHead>
               <TableHead>Código</TableHead>
+              <TableHead>Cat.</TableHead> {/* Nova Coluna */}
               <TableHead>Tipo</TableHead>
               <TableHead>Tópico</TableHead>
               <TableHead>Status</TableHead>
@@ -160,7 +163,7 @@ const ClassesTable: React.FC = () => {
           <TableBody>
             {classes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                   Nenhuma aula agendada.
                 </TableCell>
               </TableRow>
@@ -172,6 +175,9 @@ const ClassesTable: React.FC = () => {
                   </TableCell>
                   <TableCell>{c.full_name}</TableCell>
                   <TableCell className="font-mono text-sm">{c.student_code}</TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">Cat. {c.category}</Badge> {/* Exibindo Categoria */}
+                  </TableCell>
                   <TableCell>
                     <Badge variant={c.class_type === 'teorica' ? 'default' : 'outline'} className={c.class_type === 'pratica' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}>
                         {c.class_type === 'teorica' ? 'Teórica' : 'Prática'}
