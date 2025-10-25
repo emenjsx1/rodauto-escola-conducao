@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Info } from 'lucide-react';
 import { Course } from '@/hooks/use-courses';
 
 // Schema de validação (adaptado)
@@ -27,6 +27,9 @@ interface Step1DadosPessoaisProps {
 
 const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmitting, courses }) => {
   const { register, formState: { errors }, trigger, setValue, getValues } = useFormContext<z.infer<typeof Step1Schema>>();
+
+  const activeCourses = courses.filter(c => c.is_active);
+  const hasActiveCourses = activeCourses.length > 0;
 
   const handleNext = async () => {
     const isValid = await trigger([
@@ -69,19 +72,27 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
         <div className="space-y-2">
           <Label htmlFor="categoria">Categoria</Label>
-          <Select
-            onValueChange={(value) => setValue('categoria', value as 'A' | 'B' | 'C' | 'D' | 'E', { shouldValidate: true })}
-            defaultValue={getValues('categoria')}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione a Categoria" />
-            </SelectTrigger>
-            <SelectContent>
-              {courses.filter(c => c.is_active).map(c => (
-                <SelectItem key={c.category} value={c.category}>{c.label} ({c.price.toLocaleString('pt-MZ')} MZN)</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {hasActiveCourses ? (
+            <Select
+              onValueChange={(value) => setValue('categoria', value as 'A' | 'B' | 'C' | 'D' | 'E', { shouldValidate: true })}
+              defaultValue={getValues('categoria')}
+              disabled={isSubmitting}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione a Categoria" />
+              </SelectTrigger>
+              <SelectContent>
+                {activeCourses.map(c => (
+                  <SelectItem key={c.category} value={c.category}>{c.label} ({c.price.toLocaleString('pt-MZ')} MZN)</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <div className="p-3 bg-destructive/10 border border-destructive/50 rounded-md text-sm flex items-center">
+                <Info className="h-4 w-4 mr-2 text-destructive flex-shrink-0" />
+                Nenhum curso ativo disponível. Por favor, contacte a Rodauto.
+            </div>
+          )}
           {errors.categoria && <p className="text-sm text-destructive">{errors.categoria.message}</p>}
         </div>
 
@@ -90,6 +101,7 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
           <Select
             onValueChange={(value) => setValue('horario', value as 'manha' | 'tarde' | 'noite', { shouldValidate: true })}
             defaultValue={getValues('horario')}
+            disabled={isSubmitting}
           >
             <SelectTrigger>
               <SelectValue placeholder="Selecione o Horário" />
@@ -105,7 +117,7 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
       </div>
 
       <div className="flex justify-end pt-6">
-        <Button type="button" onClick={handleNext} disabled={isSubmitting}>
+        <Button type="button" onClick={handleNext} disabled={isSubmitting || !hasActiveCourses}>
           {isSubmitting ? (
             <Loader2 className="h-4 w-4 animate-spin mr-2" />
           ) : (

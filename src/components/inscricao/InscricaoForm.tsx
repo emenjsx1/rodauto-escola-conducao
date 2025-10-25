@@ -10,7 +10,7 @@ import Step4Conclusao from './Step4Conclusao';
 import { toast } from 'sonner';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Info } from 'lucide-react';
 import { useCourses } from '@/hooks/use-courses';
 
 // Definindo o esquema completo do formulário
@@ -38,7 +38,7 @@ const steps = [
 const InscricaoForm: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { courses, isLoading: isLoadingCourses } = useCourses();
+  const { courses, isLoading: isLoadingCourses, error: coursesError } = useCourses();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmittingStep1, setIsSubmittingStep1] = useState(false);
   const [totalPrice, setTotalPrice] = useState(0);
@@ -209,6 +209,24 @@ const InscricaoForm: React.FC = () => {
         <div className="container mx-auto py-12 px-4 max-w-4xl text-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
             <p className="mt-4 text-muted-foreground">Preparando formulário...</p>
+        </div>
+    );
+  }
+  
+  const hasActiveCourses = courses.filter(c => c.is_active).length > 0;
+
+  if (coursesError || !hasActiveCourses) {
+    return (
+        <div className="container mx-auto py-12 px-4 max-w-4xl">
+            <h1 className="text-4xl font-bold mb-4 text-primary text-center">Sistema de Inscrição Online</h1>
+            <div className="bg-card p-8 rounded-lg shadow-xl border text-center">
+                <Info className="h-8 w-8 text-destructive mx-auto mb-4" />
+                <h2 className="text-2xl font-semibold text-destructive">Inscrições Indisponíveis</h2>
+                <p className="text-muted-foreground mt-2">
+                    Não foi possível carregar os cursos disponíveis ou não há cursos ativos no momento. 
+                    Por favor, tente novamente mais tarde ou entre em contato com a secretaria.
+                </p>
+            </div>
         </div>
     );
   }
