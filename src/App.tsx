@@ -19,7 +19,8 @@ import Crm from "./pages/admin/Crm";
 import QuizManager from "./pages/admin/QuizManager";
 import CoursesManager from "./pages/admin/CoursesManager";
 import Enrollments from "./pages/admin/Enrollments";
-import ClassesManager from "./pages/admin/ClassesManager"; // Importando a nova página
+import ClassesManager from "./pages/admin/ClassesManager";
+import ExamRequests from "./pages/admin/ExamRequests"; // Importando a nova página
 import StudentDashboard from "./pages/aluno/Dashboard";
 import StudentAulas from "./pages/aluno/Aulas";
 import StudentDocumentos from "./pages/aluno/Documentos";
@@ -61,7 +62,8 @@ const App = () => (
           <Route path="/admin/quiz-manager" element={<QuizManager />} />
           <Route path="/admin/courses-manager" element={<CoursesManager />} />
           <Route path="/admin/enrollments" element={<Enrollments />} />
-          <Route path="/admin/classes-manager" element={<ClassesManager />} /> {/* Nova Rota */}
+          <Route path="/admin/classes-manager" element={<ClassesManager />} />
+          <Route path="/admin/exam-requests" element={<ExamRequests />} /> {/* Nova Rota */}
 
           {/* Student Portal Routes (No Layout, uses StudentLayout internally) */}
           <Route path="/aluno/dashboard" element={<StudentDashboard />} />

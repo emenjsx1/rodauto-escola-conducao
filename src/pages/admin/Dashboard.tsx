@@ -4,13 +4,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { BarChart3, DollarSign, Users, GraduationCap, HelpCircle, BookOpen, Eye, CheckCircle, Clock, FileText, Loader2 } from 'lucide-react';
+import { BarChart3, DollarSign, Users, GraduationCap, HelpCircle, BookOpen, Eye, CheckCircle, Clock, FileText, Loader2, Send, Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminStats } from '@/hooks/use-admin-stats';
 
 const managementCards = [
   { title: "Gestão de Inscrições", description: "Aprovar pagamentos e ver comprovantes", icon: FileText, link: "/admin/enrollments" },
+  { title: "Pedidos de Exame", description: "Aprovar e agendar exames teórico/prático", icon: Send, link: "/admin/exam-requests" }, // NOVO CARD
   { title: "CRM - Gestão de Alunos", description: "Gerenciar status de exames e progresso", icon: Users, link: "/admin/crm" },
+  { title: "Gestor de Aulas", description: "Agendar e marcar aulas para alunos", icon: Calendar, link: "/admin/classes-manager" },
   { title: "Gestão Financeira", description: "Controle de pagamentos e receitas", icon: DollarSign, link: "/admin/financeiro" },
   { title: "Gestão de Quiz", description: "Perguntas e respostas para prática", icon: HelpCircle, link: "/admin/quiz-manager" },
   { title: "Gestão de Cursos", description: "Cursos e categorias oferecidos", icon: BookOpen, link: "/admin/courses-manager" },
@@ -21,8 +23,8 @@ const Dashboard = () => {
 
   const dashboardStats = [
     { title: "Total de Inscrições", value: stats?.totalStudents.toString() || '...', description: "Inscrições registradas", icon: Users, color: "text-primary" },
-    { title: "Pagamentos Aprovados", value: stats?.approvedPayments.toString() || '...', description: "Inscrições com pagamento confirmado", icon: CheckCircle, color: "text-green-600" },
     { title: "Pagamentos Pendentes", value: stats?.pendingPayments.toString() || '...', description: "Aguardando aprovação de comprovante", icon: Clock, color: "text-orange-500" },
+    { title: "Pedidos de Exame Pendentes", value: stats?.pendingExamRequests.toString() || '...', description: "Aguardando agendamento/recusa", icon: Send, color: "text-red-600" }, // NOVO STAT
     { title: "Alunos em Curso", value: stats?.inCourse.toString() || '...', description: "Alunos ativos com pagamento aprovado", icon: GraduationCap, color: "text-blue-600" },
   ];
 

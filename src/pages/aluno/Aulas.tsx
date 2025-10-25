@@ -4,8 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar, Clock, CheckCircle, XCircle, BookOpen, Info, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStudentClasses, ClassData } from '@/hooks/use-student-classes';
+import { useStudentEnrollment } from '@/hooks/use-student-enrollment';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import ClassRegistrationForm from '@/components/aluno/ClassRegistrationForm';
 
 const getClassStatusDisplay = (status: ClassData['status']) => {
     switch (status) {
@@ -48,7 +50,10 @@ const ClassItem: React.FC<{ aula: ClassData }> = ({ aula }) => {
 };
 
 const Aulas = () => {
-  const { classes, isLoading, error } = useStudentClasses();
+  const { enrollment, isLoading: isLoadingEnrollment } = useStudentEnrollment();
+  const { classes, isLoading: isLoadingClasses, refetch: refetchClasses } = useStudentClasses();
+
+  const isLoading = isLoadingEnrollment || isLoadingClasses;
 
   const upcomingClasses = classes.filter(c => c.status === 'agendada');
   const historyClasses = classes.filter(c => c.status !== 'agendada');
@@ -62,12 +67,12 @@ const Aulas = () => {
         </StudentLayout>
     );
   }
-
-  if (error) {
+  
+  if (!enrollment) {
     return (
         <StudentLayout title="Minhas Aulas e Agendamentos">
             <div className="text-center p-10 bg-card rounded-lg shadow">
-                <p className="text-lg text-destructive">Erro ao carregar aulas: {error}</p>
+                <p className="text-lg text-destructive">Não foi possível carregar os dados da sua inscrição.</p>
             </div>
         </StudentLayout>
     );
@@ -76,12 +81,18 @@ const Aulas = () => {
   return (
     <StudentLayout title="Minhas Aulas e Agendamentos">
       <div className="space-y-8">
-        <p className="text-muted-foreground">Acompanhe o seu histórico de aulas e os próximos agendamentos.</p>
+        <p className="text-muted-foreground">Acompanhe o seu histórico de aulas e registre as aulas que frequentou.</p>
 
-        {/* Próximas Aulas */}
+        {/* Formulário de Registro Manual */}
+        <ClassRegistrationForm 
+            enrollmentId={enrollment.id} 
+            onClassRegistered={refetchClasses} 
+        />
+
+        {/* Próximas Aulas (Agendadas pelo Admin) */}
         <Card>
             <CardHeader>
-                <CardTitle className="text-xl">Próximas Aulas ({upcomingClasses.length})</CardTitle>
+                <CardTitle className="text-xl">Próximas Aulas Agendadas ({upcomingClasses.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
                 {upcomingClasses.length > 0 ? (
@@ -89,16 +100,16 @@ const Aulas = () => {
                 ) : (
                     <div className="text-muted-foreground text-center py-4 flex items-center justify-center space-x-2">
                         <Info className="h-4 w-4" />
-                        <p>Nenhuma aula agendada no momento.</p>
+                        <p>Nenhuma aula agendada pelo instrutor no momento.</p>
                     </div>
                 )}
             </CardContent>
         </Card>
 
-        {/* Histórico de Aulas */}
+        {/* Histórico de Aulas (Concluídas pelo Admin ou Registradas pelo Aluno) */}
         <Card>
             <CardHeader>
-                <CardTitle className="text-xl">Histórico de Aulas ({historyClasses.length})</CardTitle>
+                <CardTitle className="text-xl">Histórico de Aulas Concluídas ({historyClasses.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
                 {historyClasses.length > 0 ? (

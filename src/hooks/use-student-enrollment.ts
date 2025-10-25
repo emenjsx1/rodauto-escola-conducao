@@ -15,6 +15,7 @@ export interface EnrollmentData {
   amount_paid: number;
   payment_method: string | null;
   payment_option: 'total' | 'parcelas';
+  payment_approved: boolean; // Adicionado para validação
   
   // Campos de Exame
   theoretical_exam_status: 'pending' | 'approved' | 'rejected' | null;
@@ -62,7 +63,7 @@ export function useStudentEnrollment(): UseStudentEnrollmentResult {
         .from('enrollments')
         .select(`
             id, student_code, full_name, category, payment_status,
-            total_price, amount_paid, payment_method, payment_option,
+            total_price, amount_paid, payment_method, payment_option, payment_approved,
             theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
             practical_exam_status, practical_exam_date, practical_exam_score,
             final_status, start_date

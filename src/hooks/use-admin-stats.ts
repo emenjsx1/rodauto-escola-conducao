@@ -7,6 +7,7 @@ export interface AdminStats {
   approvedPayments: number;
   pendingPayments: number;
   inCourse: number;
+  pendingExamRequests: number; // Novo campo
 }
 
 /**
@@ -37,11 +38,11 @@ export function useAdminStats() {
 
       if (approvedError) throw approvedError;
 
-      // 3. Pagamentos Pendentes
+      // 3. Pagamentos Pendentes (Review ou Pending)
       const { count: pendingPayments, error: pendingError } = await supabase
         .from('enrollments')
         .select('*', { count: 'exact', head: true })
-        .eq('payment_status', 'pending');
+        .in('payment_status', ['pending', 'review']);
 
       if (pendingError) throw pendingError;
 
@@ -49,10 +50,18 @@ export function useAdminStats() {
       const { count: inCourse, error: inCourseError } = await supabase
         .from('enrollments')
         .select('*', { count: 'exact', head: true })
-        .eq('payment_status', 'approved')
+        .eq('payment_approved', true)
         .eq('final_status', 'em_curso');
 
       if (inCourseError) throw inCourseError;
+      
+      // 5. Pedidos de Exame Pendentes
+      const { count: pendingExamRequests, error: examRequestError } = await supabase
+        .from('exam_requests')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'pending');
+
+      if (examRequestError) throw examRequestError;
 
 
       setStats({
@@ -60,6 +69,7 @@ export function useAdminStats() {
         approvedPayments: approvedPayments || 0,
         pendingPayments: pendingPayments || 0,
         inCourse: inCourse || 0,
+        pendingExamRequests: pendingExamRequests || 0,
       });
 
     } catch (err) {
