@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Save, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2, Save, Calendar as CalendarIcon, CheckCircle, Info } from 'lucide-react';
 import { ClassData } from '@/hooks/use-student-classes';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -42,8 +42,8 @@ interface ClassFormProps {
 
 // Mock de tópicos para simplificar a entrada
 const MOCK_TOPICS = {
-    teorica: ['Sinais de Trânsito', 'Regras de Prioridade', 'Primeiros Socorros', 'Mecânica Básica'],
-    pratica: ['Manobras de Estacionamento', 'Condução em Cidade', 'Condução em Estrada', 'Controle de Embraiagem'],
+    teorica: ['Sinais de Trânsito', 'Regras de Prioridade', 'Primeiros Socorros', 'Mecânica Básica', 'Legislação'],
+    pratica: ['Manobras de Estacionamento', 'Condução em Cidade', 'Condução em Estrada', 'Controle de Embraiagem', 'Revisão Geral'],
 };
 
 const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitting, onClose }) => {
@@ -63,50 +63,60 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
   const watchedClassDate = watch('class_date');
   const watchedEnrollmentId = watch('enrollment_id');
   const [studentCodeInput, setStudentCodeInput] = useState(initialData?.student_code || '');
-  const [studentName, setStudentName] = useState(initialData?.student_code ? 'Carregando...' : '');
+  const [studentInfo, setStudentInfo] = useState<{ name: string, isFullyPaid: boolean, theoreticalCount: number, theoreticalApproved: boolean } | null>(null);
   const [isSearchingStudent, setIsSearchingStudent] = useState(false);
 
-  // Efeito para buscar o ID da inscrição pelo código do aluno
+  // Efeito para buscar o ID da inscrição, status de pagamento e contagem de aulas
   useEffect(() => {
-    if (studentCodeInput.length > 4) {
+    const code = studentCodeInput.trim().toUpperCase();
+    if (code.length > 4) {
       const searchStudent = async () => {
         setIsSearchingStudent(true);
-        setStudentName('');
+        setStudentInfo(null);
         setValue('enrollment_id', '');
 
         try {
           const { data, error } = await supabase
             .from('enrollments')
-            .select('id, full_name')
-            .eq('student_code', studentCodeInput.toUpperCase())
+            .select(`
+                id, full_name, payment_status, total_price, amount_paid, theoretical_exam_status,
+                classes(class_type, status)
+            `)
+            .eq('student_code', code)
             .single();
 
           if (error && error.code === 'PGRST116') {
-            setStudentName('Código não encontrado.');
+            setStudentInfo({ name: 'Código não encontrado.', isFullyPaid: false, theoreticalCount: 0, theoreticalApproved: false });
             toast.warning('Código de estudante não encontrado.');
             return;
           }
           if (error) throw error;
 
-          setStudentName(data.full_name);
+          const isFullyPaid = data.amount_paid >= data.total_price && data.payment_status === 'approved';
+          const theoreticalCount = data.classes.filter((c: any) => c.class_type === 'teorica' && c.status === 'concluida').length;
+          const theoreticalApproved = data.theoretical_exam_status === 'approved';
+
+          setStudentInfo({ 
+              name: data.full_name, 
+              isFullyPaid, 
+              theoreticalCount,
+              theoreticalApproved
+          });
           setValue('enrollment_id', data.id, { shouldValidate: true });
         } catch (err) {
           console.error('Erro ao buscar aluno:', err);
-          setStudentName('Erro na busca.');
+          setStudentInfo({ name: 'Erro na busca.', isFullyPaid: false, theoreticalCount: 0, theoreticalApproved: false });
         } finally {
           setIsSearchingStudent(false);
         }
       };
       
-      // Apenas busca se for um novo agendamento ou se o código for diferente do inicial
-      if (!initialData || initialData.student_code !== studentCodeInput) {
+      // Se for edição, não precisa buscar novamente, a menos que o código mude
+      if (!initialData || initialData.student_code !== code) {
         searchStudent();
-      } else if (initialData) {
-        setStudentName(initialData.student_code); // Se for edição, mantém o código como nome temporário
-        setValue('enrollment_id', initialData.enrollment_id);
       }
     } else if (!initialData) {
-        setStudentName('');
+        setStudentInfo(null);
         setValue('enrollment_id', '');
     }
   }, [studentCodeInput, initialData, setValue]);
@@ -131,6 +141,12 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
     
     setValue('class_date', date, { shouldValidate: true });
   };
+  
+  const isReadyToSchedulePractical = studentInfo?.isFullyPaid && studentInfo?.theoreticalApproved && studentInfo.theoreticalCount >= 40;
+  const isPracticalBlocked = watchedClassType === 'pratica' && !isReadyToSchedulePractical;
+  
+  // Se for edição, não bloqueamos, apenas avisamos
+  const isBlocked = !initialData && isPracticalBlocked;
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -149,14 +165,28 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
                 {isSearchingStudent ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buscar'}
             </Button>
         </div>
-        {watchedEnrollmentId ? (
+        {watchedEnrollmentId && studentInfo ? (
             <p className="text-sm text-green-600 flex items-center">
-                <CheckCircle className="h-4 w-4 mr-1" /> Aluno encontrado: <span className="font-semibold ml-1">{studentName}</span>
+                <CheckCircle className="h-4 w-4 mr-1" /> Aluno encontrado: <span className="font-semibold ml-1">{studentInfo.name}</span>
+                <span className="ml-4 text-xs text-muted-foreground">Aulas Teóricas Concluídas: {studentInfo.theoreticalCount}/40</span>
             </p>
         ) : (
-            <p className="text-sm text-destructive">{studentName || errors.enrollment_id?.message}</p>
+            <p className="text-sm text-destructive">{studentInfo?.name || errors.enrollment_id?.message}</p>
         )}
       </div>
+
+      {/* Alerta de Bloqueio Prático */}
+      {isBlocked && (
+        <div className="p-3 bg-destructive/10 border border-destructive/50 rounded-lg text-sm flex items-start space-x-2">
+            <Info className="h-4 w-4 mt-1 flex-shrink-0 text-destructive" />
+            <p>
+                Agendamento de Aulas Práticas bloqueado. O aluno precisa ter: 
+                {!studentInfo?.isFullyPaid && ' Pagamento Total Aprovado; '}
+                {studentInfo?.isFullyPaid && studentInfo.theoreticalCount < 40 && ` 40 Aulas Teóricas Concluídas (${studentInfo.theoreticalCount}/40); `}
+                {studentInfo?.isFullyPaid && studentInfo.theoreticalCount >= 40 && !studentInfo.theoreticalApproved && ' Exame Teórico Aprovado.'}
+            </p>
+        </div>
+      )}
 
       {/* Tipo e Tópico */}
       <div className="grid grid-cols-2 gap-4">
@@ -165,13 +195,14 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
           <Select
             value={watchedClassType}
             onValueChange={(value) => setValue('class_type', value as ClassType, { shouldValidate: true })}
+            disabled={isBlocked}
           >
             <SelectTrigger>
               <SelectValue placeholder="Selecione o Tipo" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="teorica">Teórica</SelectItem>
-              <SelectItem value="pratica">Prática</SelectItem>
+              <SelectItem value="pratica" disabled={isBlocked}>Prática</SelectItem>
             </SelectContent>
           </Select>
           {errors.class_type && <p className="text-sm text-destructive">{errors.class_type.message}</p>}
@@ -181,6 +212,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
           <Select
             value={getValues('topic')}
             onValueChange={(value) => setValue('topic', value, { shouldValidate: true })}
+            disabled={isBlocked}
           >
             <SelectTrigger>
               <SelectValue placeholder="Selecione o Tópico" />
@@ -200,7 +232,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
         <div className="space-y-2">
           <Label>Data da Aula</Label>
           <Popover>
-            <PopoverTrigger asChild>
+            <PopoverTrigger asChild disabled={isBlocked}>
               <Button
                 variant={"outline"}
                 className={cn(
@@ -231,6 +263,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
             type="time" 
             defaultValue={watchedClassDate ? format(watchedClassDate, 'HH:mm') : '10:00'}
             onChange={handleTimeChange}
+            disabled={isBlocked}
           />
         </div>
       </div>
@@ -242,6 +275,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
           <Select
             value={getValues('status')}
             onValueChange={(value) => setValue('status', value as ClassStatus, { shouldValidate: true })}
+            disabled={isBlocked}
           >
             <SelectTrigger>
               <SelectValue placeholder="Status da Aula" />
@@ -256,7 +290,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
         </div>
         <div className="space-y-2">
           <Label htmlFor="notes">Notas (Opcional)</Label>
-          <Input id="notes" placeholder="Observações do instrutor" {...register('notes')} />
+          <Input id="notes" placeholder="Observações do instrutor" {...register('notes')} disabled={isBlocked} />
         </div>
       </div>
 
@@ -264,7 +298,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
         <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
             Cancelar
         </Button>
-        <Button type="submit" disabled={isSubmitting || !watchedEnrollmentId}>
+        <Button type="submit" disabled={isSubmitting || !watchedEnrollmentId || isBlocked}>
           {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
           {initialData ? 'Salvar Alterações' : 'Agendar Aula'}
         </Button>

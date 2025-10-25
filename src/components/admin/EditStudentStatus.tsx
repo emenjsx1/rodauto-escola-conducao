@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Calendar as CalendarIcon, Loader2, Save } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, Save, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { EnrollmentData } from '@/hooks/use-student-enrollment';
@@ -15,10 +15,13 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 interface EditStudentStatusProps {
-  enrollment: EnrollmentData;
+  enrollment: EnrollmentData & { total_price: number; amount_paid: number; payment_option: 'total' | 'parcelas' };
   isOpen: boolean;
   onClose: () => void;
   onUpdate: (updatedEnrollment: EnrollmentData) => void;
+  // Adicionado contagem de aulas para validação
+  theoreticalClassesCount: number;
+  practicalClassesCount: number;
 }
 
 type ExamStatus = 'pending' | 'approved' | 'rejected';
@@ -36,7 +39,14 @@ const FINAL_STATUS_OPTIONS: { value: FinalStatus, label: string }[] = [
   { value: 'reprovado', label: 'Reprovado' },
 ];
 
-const EditStudentStatus: React.FC<EditStudentStatusProps> = ({ enrollment, isOpen, onClose, onUpdate }) => {
+const EditStudentStatus: React.FC<EditStudentStatusProps> = ({ 
+    enrollment, 
+    isOpen, 
+    onClose, 
+    onUpdate,
+    theoreticalClassesCount,
+    practicalClassesCount
+}) => {
   const [formData, setFormData] = useState<Partial<EnrollmentData>>(enrollment);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -51,6 +61,18 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({ enrollment, isOpe
   const handleDateChange = (field: keyof EnrollmentData, date: Date | undefined) => {
     handleChange(field, date ? date.toISOString() : null);
   };
+
+  const isFullyPaid = enrollment.amount_paid >= enrollment.total_price && enrollment.payment_status === 'approved';
+  const hasCompletedTheoreticalClasses = theoreticalClassesCount >= 40;
+  const hasCompletedPracticalClasses = practicalClassesCount >= 27;
+  
+  // Regra: Não pode agendar exame teórico sem pagamento total e 40 aulas teóricas
+  const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses;
+  
+  // Regra: Não pode agendar exame prático sem pagamento total, aprovação no teórico e 27 aulas práticas
+  const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
+  const canSchedulePracticalExam = isFullyPaid && theoreticalExamApproved && hasCompletedPracticalClasses;
+
 
   const handleSubmit = async () => {
     setIsSaving(true);
@@ -87,14 +109,14 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({ enrollment, isOpe
     }
   };
 
-  const renderDateField = (field: keyof EnrollmentData, label: string) => {
+  const renderDateField = (field: keyof EnrollmentData, label: string, disabled: boolean) => {
     const dateValue = formData[field] ? new Date(formData[field] as string) : undefined;
     
     return (
       <div className="space-y-2">
         <Label>{label}</Label>
         <Popover>
-          <PopoverTrigger asChild>
+          <PopoverTrigger asChild disabled={disabled}>
             <Button
               variant={"outline"}
               className={cn(
@@ -120,12 +142,13 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({ enrollment, isOpe
     );
   };
 
-  const renderStatusSelect = (field: keyof EnrollmentData, label: string, options: { value: string, label: string }[]) => (
+  const renderStatusSelect = (field: keyof EnrollmentData, label: string, options: { value: string, label: string }[], disabled: boolean) => (
     <div className="space-y-2">
       <Label>{label}</Label>
       <Select
         value={formData[field] as string || 'pending'}
         onValueChange={(value) => handleChange(field, value)}
+        disabled={disabled}
       >
         <SelectTrigger>
           <SelectValue placeholder={`Status do ${label}`} />
@@ -139,6 +162,21 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({ enrollment, isOpe
     </div>
   );
 
+  const renderScoreInput = (field: keyof EnrollmentData, label: string, disabled: boolean) => (
+    <div className="space-y-2">
+      <Label htmlFor={field}>Pontuação (0-100)</Label>
+      <Input
+        id={field}
+        type="number"
+        value={formData[field] || ''}
+        onChange={(e) => handleChange(field, e.target.value)}
+        min={0}
+        max={100}
+        disabled={disabled}
+      />
+    </div>
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[600px]">
@@ -147,49 +185,71 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({ enrollment, isOpe
         </DialogHeader>
         
         <div className="grid gap-6 py-4">
+          
+          {/* Alertas de Bloqueio */}
+          {!isFullyPaid && (
+            <div className="p-3 bg-destructive/10 border border-destructive/50 rounded-lg text-sm flex items-start space-x-2">
+                <Info className="h-4 w-4 mt-1 flex-shrink-0 text-destructive" />
+                <p>O aluno não pode agendar exames (teórico ou prático) sem o pagamento total aprovado.</p>
+            </div>
+          )}
+
           {/* Status Final */}
           <div className="border-b pb-4">
             <h3 className="text-lg font-semibold mb-3">Status Final do Curso</h3>
-            {renderStatusSelect('final_status', 'Status Final', FINAL_STATUS_OPTIONS)}
+            {renderStatusSelect('final_status', 'Status Final', FINAL_STATUS_OPTIONS, isSaving)}
           </div>
 
           {/* Exame Teórico */}
           <div className="border-b pb-4">
-            <h3 className="text-lg font-semibold mb-3">Exame Teórico</h3>
+            <h3 className="text-lg font-semibold mb-3 flex justify-between items-center">
+                Exame Teórico
+                <Badge variant={hasCompletedTheoreticalClasses ? 'success' : 'destructive'}>
+                    Aulas Teóricas: {theoreticalClassesCount}/40
+                </Badge>
+            </h3>
+            
+            {!canScheduleTheoreticalExam && isFullyPaid && (
+                <div className="p-3 bg-warning/10 border border-warning/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
+                    <Info className="h-4 w-4 mt-1 flex-shrink-0 text-warning" />
+                    <p>Agendamento bloqueado: O aluno precisa de 40 aulas teóricas concluídas.</p>
+                </div>
+            )}
+
             <div className="grid grid-cols-3 gap-4">
-              {renderStatusSelect('theoretical_exam_status', 'Status', EXAM_STATUS_OPTIONS)}
-              {renderDateField('theoretical_exam_date', 'Data do Exame')}
-              <div className="space-y-2">
-                <Label htmlFor="theoretical_exam_score">Pontuação (0-100)</Label>
-                <Input
-                  id="theoretical_exam_score"
-                  type="number"
-                  value={formData.theoretical_exam_score || ''}
-                  onChange={(e) => handleChange('theoretical_exam_score', e.target.value)}
-                  min={0}
-                  max={100}
-                />
-              </div>
+              {renderStatusSelect('theoretical_exam_status', 'Status', EXAM_STATUS_OPTIONS, isSaving)}
+              {renderDateField('theoretical_exam_date', 'Data do Exame', isSaving || !canScheduleTheoreticalExam)}
+              {renderScoreInput('theoretical_exam_score', 'Pontuação (0-100)', isSaving)}
             </div>
           </div>
 
           {/* Exame Prático */}
           <div>
-            <h3 className="text-lg font-semibold mb-3">Exame Prático</h3>
+            <h3 className="text-lg font-semibold mb-3 flex justify-between items-center">
+                Exame Prático
+                <Badge variant={hasCompletedPracticalClasses ? 'success' : 'destructive'}>
+                    Aulas Práticas: {practicalClassesCount}/27
+                </Badge>
+            </h3>
+            
+            {!canSchedulePracticalExam && isFullyPaid && theoreticalExamApproved && (
+                <div className="p-3 bg-warning/10 border border-warning/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
+                    <Info className="h-4 w-4 mt-1 flex-shrink-0 text-warning" />
+                    <p>Agendamento bloqueado: O aluno precisa de 27 aulas práticas concluídas.</p>
+                </div>
+            )}
+            
+            {!theoreticalExamApproved && isFullyPaid && (
+                <div className="p-3 bg-warning/10 border border-destructive/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
+                    <Info className="h-4 w-4 mt-1 flex-shrink-0 text-destructive" />
+                    <p>Agendamento bloqueado: O aluno precisa ser APROVADO no exame teórico primeiro.</p>
+                </div>
+            )}
+
             <div className="grid grid-cols-3 gap-4">
-              {renderStatusSelect('practical_exam_status', 'Status', EXAM_STATUS_OPTIONS)}
-              {renderDateField('practical_exam_date', 'Data do Exame')}
-              <div className="space-y-2">
-                <Label htmlFor="practical_exam_score">Pontuação (0-100)</Label>
-                <Input
-                  id="practical_exam_score"
-                  type="number"
-                  value={formData.practical_exam_score || ''}
-                  onChange={(e) => handleChange('practical_exam_score', e.target.value)}
-                  min={0}
-                  max={100}
-                />
-              </div>
+              {renderStatusSelect('practical_exam_status', 'Status', EXAM_STATUS_OPTIONS, isSaving)}
+              {renderDateField('practical_exam_date', 'Data do Exame', isSaving || !canSchedulePracticalExam)}
+              {renderScoreInput('practical_exam_score', 'Pontuação (0-100)', isSaving)}
             </div>
           </div>
         </div>

@@ -8,6 +8,7 @@ import { Loader2, CheckCircle, XCircle, Download, Eye, FileText } from 'lucide-r
 import { format, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import DataTableFilters from './DataTableFilters';
+import { sendNotificationEmail } from '@/integrations/supabase/functions'; // Importando a função de e-mail
 
 interface Enrollment {
   id: string;
@@ -21,6 +22,7 @@ interface Enrollment {
   id_document_url: string | null; // Frente do BI
   id_document_back_url: string | null; // Verso do BI (Novo)
   created_at: string;
+  email: string; // Adicionado email para notificação
 }
 
 const getStatusBadge = (status: Enrollment['payment_status']) => {
@@ -53,10 +55,10 @@ const EnrollmentsTable: React.FC = () => {
   const fetchEnrollments = async () => {
     setIsLoading(true);
     try {
-      // Fetch all enrollments, ordered by creation date
+      // Fetch all enrollments, including email for notifications
       const { data, error } = await supabase
         .from('enrollments')
-        .select('*')
+        .select('*, email') // Selecionando o campo email
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -90,31 +92,51 @@ const EnrollmentsTable: React.FC = () => {
     return filtered;
   }, [allEnrollments, searchTerm, dateFilter]);
 
-  const handleStatusUpdate = async (id: string, newStatus: 'approved' | 'rejected') => {
-    setIsUpdating(id);
+  const handleStatusUpdate = async (enrollment: Enrollment, newStatus: 'approved' | 'rejected') => {
+    setIsUpdating(enrollment.id);
     try {
-      const { error } = await supabase
-        .from('enrollments')
-        .update({ 
+      const updatePayload: any = { 
           payment_status: newStatus,
-          // Se aprovado, registra a data de aprovação
           payment_approved: newStatus === 'approved',
           payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
-        })
-        .eq('id', id);
+      };
+      
+      // Se for aprovado, e o aluno ainda não tiver uma data de início, define a data de início agora.
+      if (newStatus === 'approved' && !enrollment.start_date) {
+          updatePayload.start_date = new Date().toISOString();
+      }
+
+      const { error } = await supabase
+        .from('enrollments')
+        .update(updatePayload)
+        .eq('id', enrollment.id);
 
       if (error) throw error;
 
-      // Atualiza o estado local (allEnrollments)
+      // 1. Envio de E-mail
+      if (newStatus === 'approved') {
+          await sendNotificationEmail({
+              to: enrollment.email,
+              subject: `RODAUTO: Pagamento Aprovado - Código ${enrollment.student_code}`,
+              body: `Olá ${enrollment.full_name},\n\nO seu pagamento foi aprovado com sucesso! Você já pode aceder ao Portal do Aluno (${window.location.origin}/aluno) para começar a agendar suas aulas e acompanhar seu progresso. Seu código de estudante é: ${enrollment.student_code}.`,
+          });
+      } else if (newStatus === 'rejected') {
+          await sendNotificationEmail({
+              to: enrollment.email,
+              subject: `RODAUTO: Pagamento Rejeitado - Código ${enrollment.student_code}`,
+              body: `Olá ${enrollment.full_name},\n\nO seu comprovante de pagamento foi rejeitado. Por favor, entre em contato com a secretaria da Rodauto para resolver a situação.`,
+          });
+      }
+
+      // 2. Atualiza o estado local (allEnrollments)
       setAllEnrollments(prev => 
-        prev.map(e => e.id === id ? { 
+        prev.map(e => e.id === enrollment.id ? { 
           ...e, 
+          ...updatePayload,
           payment_status: newStatus,
-          payment_approved: newStatus === 'approved',
-          payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
-        } : e)
+        } as Enrollment : e)
       );
-      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso!`);
+      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso! Notificação enviada.`);
     } catch (error) {
       console.error('Error updating status:', error);
       toast.error("Erro ao atualizar o status.");
@@ -244,7 +266,7 @@ const EnrollmentsTable: React.FC = () => {
                             <Button 
                             className={cn("bg-success hover:bg-success/90 text-white")} 
                             size="sm" 
-                            onClick={() => handleStatusUpdate(enrollment.id, 'approved')}
+                            onClick={() => handleStatusUpdate(enrollment, 'approved')}
                             disabled={isUpdating === enrollment.id}
                             >
                             {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
@@ -253,7 +275,7 @@ const EnrollmentsTable: React.FC = () => {
                             <Button 
                             variant="destructive" 
                             size="sm" 
-                            onClick={() => handleStatusUpdate(enrollment.id, 'rejected')}
+                            onClick={() => handleStatusUpdate(enrollment, 'rejected')}
                             disabled={isUpdating === enrollment.id}
                             >
                             {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}

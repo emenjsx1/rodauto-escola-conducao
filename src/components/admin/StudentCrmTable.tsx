@@ -29,11 +29,13 @@ const getStatusBadge = (status: string | null) => {
   return <Badge variant="outline">N/A</Badge>;
 };
 
-// Estendendo o tipo para incluir os campos de pagamento necessários
+// Estendendo o tipo para incluir os campos de pagamento necessários e contagem de aulas
 interface CrmEnrollmentData extends EnrollmentData {
     total_price: number;
     amount_paid: number;
     payment_option: 'total' | 'parcelas';
+    theoretical_classes_count: number;
+    practical_classes_count: number;
 }
 
 const StudentCrmTable: React.FC = () => {
@@ -53,7 +55,8 @@ const StudentCrmTable: React.FC = () => {
   const fetchStudents = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
+      // 1. Buscar todas as inscrições com dados de pagamento e exames
+      const { data: enrollmentsData, error: enrollmentsError } = await supabase
         .from('enrollments')
         .select(`
             id, student_code, full_name, category, payment_status, created_at,
@@ -63,9 +66,43 @@ const StudentCrmTable: React.FC = () => {
         `)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (enrollmentsError) throw enrollmentsError;
 
-      setAllStudents(data as CrmEnrollmentData[]);
+      const enrollmentIds = enrollmentsData.map(e => e.id);
+
+      // 2. Buscar contagem de aulas concluídas para todas as inscrições
+      // Nota: Isso pode ser ineficiente para muitos alunos, mas é a forma mais simples no front-end.
+      // Uma função de banco de dados seria melhor, mas vamos manter no front-end por enquanto.
+      const { data: classesData, error: classesError } = await supabase
+        .from('classes')
+        .select('enrollment_id, class_type, status');
+
+      if (classesError) throw classesError;
+
+      const classCounts = classesData.reduce((acc, c) => {
+        if (c.status === 'concluida') {
+            const key = c.enrollment_id;
+            if (!acc[key]) {
+                acc[key] = { theoretical: 0, practical: 0 };
+            }
+            if (c.class_type === 'teorica') {
+                acc[key].theoretical += 1;
+            } else if (c.class_type === 'pratica') {
+                acc[key].practical += 1;
+            }
+        }
+        return acc;
+      }, {} as Record<string, { theoretical: number, practical: number }>);
+
+
+      // 3. Combinar dados
+      const combinedData: CrmEnrollmentData[] = enrollmentsData.map(e => ({
+        ...e,
+        theoretical_classes_count: classCounts[e.id]?.theoretical || 0,
+        practical_classes_count: classCounts[e.id]?.practical || 0,
+      })) as CrmEnrollmentData[];
+
+      setAllStudents(combinedData);
     } catch (error) {
       console.error('Error fetching students:', error);
       toast.error("Erro ao carregar a lista de alunos.");
@@ -145,9 +182,11 @@ const StudentCrmTable: React.FC = () => {
             <TableRow>
               <TableHead>Código</TableHead>
               <TableHead>Nome</TableHead>
-              <TableHead>Categoria</TableHead>
-              <TableHead className="text-center">Pagamento</TableHead> {/* Status de Pagamento */}
-              <TableHead className="text-right">Valor Pago</TableHead> {/* Novo */}
+              <TableHead>Cat.</TableHead>
+              <TableHead className="text-center">Pagamento</TableHead>
+              <TableHead className="text-right">Valor Pago</TableHead>
+              <TableHead className="text-center">Aulas T.</TableHead> {/* Nova Coluna */}
+              <TableHead className="text-center">Aulas P.</TableHead> {/* Nova Coluna */}
               <TableHead>Teórico</TableHead>
               <TableHead>Prático</TableHead>
               <TableHead>Status Final</TableHead>
@@ -157,7 +196,7 @@ const StudentCrmTable: React.FC = () => {
           <TableBody>
             {filteredStudents.length === 0 ? (
                 <TableRow>
-                    <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
+                    <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
                         Nenhum aluno corresponde aos filtros.
                     </TableCell>
                 </TableRow>
@@ -183,6 +222,16 @@ const StudentCrmTable: React.FC = () => {
                                         / {student.total_price.toLocaleString('pt-MZ')} MZN
                                     </span>
                                 )}
+                            </TableCell>
+                            <TableCell className="text-center">
+                                <Badge variant={student.theoretical_classes_count >= 40 ? 'success' : 'destructive'}>
+                                    {student.theoretical_classes_count}/40
+                                </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                                <Badge variant={student.practical_classes_count >= 27 ? 'success' : 'destructive'}>
+                                    {student.practical_classes_count}/27
+                                </Badge>
                             </TableCell>
                             <TableCell>{getStatusBadge(student.theoretical_exam_status)}</TableCell>
                             <TableCell>{getStatusBadge(student.practical_exam_status)}</TableCell>
@@ -211,6 +260,8 @@ const StudentCrmTable: React.FC = () => {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           onUpdate={handleUpdate}
+          theoreticalClassesCount={selectedStudent.theoretical_classes_count}
+          practicalClassesCount={selectedStudent.practical_classes_count}
         />
       )}
     </>
