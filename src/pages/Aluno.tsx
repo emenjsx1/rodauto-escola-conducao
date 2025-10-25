@@ -5,64 +5,43 @@ import { Button } from '@/components/ui/button';
 import { GraduationCap, Loader2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStudentAuth } from '@/hooks/use-student-auth';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
 const Aluno = () => {
   const [inputCode, setInputCode] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const { isAuthenticated, login } = useStudentAuth();
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const { isAuthenticated, login, isReady } = useStudentAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && isReady) {
       navigate('/aluno/dashboard', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, isReady, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = inputCode.trim().toUpperCase();
     if (!code) return;
 
-    setIsLoading(true);
+    setIsLoggingIn(true);
 
-    try {
-      // 1. Verificar se o código de estudante existe e se o pagamento foi aprovado
-      const { data, error } = await supabase
-        .from('enrollments')
-        .select('student_code, payment_status')
-        .eq('student_code', code)
-        .single();
+    // O novo hook 'login' chama a Edge Function e gerencia a sessão Supabase
+    const success = await login(code);
 
-      if (error && error.code === 'PGRST116') {
-        toast.error("Código de estudante não encontrado.");
-        return;
-      }
-      
-      if (error) throw error;
-
-      if (data.payment_status !== 'approved') {
-        toast.warning("Seu pagamento ainda está pendente ou foi rejeitado. Consulte a página de resultados.");
-        navigate('/resultados');
-        return;
-      }
-
-      // 2. Login bem-sucedido
-      login(data.student_code);
-      toast.success("Bem-vindo ao Portal do Aluno!");
-      navigate('/aluno/dashboard', { replace: true });
-
-    } catch (err) {
-      console.error('Erro de login do aluno:', err);
-      toast.error("Erro ao tentar entrar. Verifique o código.");
-    } finally {
-      setIsLoading(false);
+    if (success) {
+      // A navegação é tratada pelo useEffect após a atualização do estado de autenticação
     }
+    
+    setIsLoggingIn(false);
   };
 
-  if (isAuthenticated) {
-    return null; // Wait for redirect
+  if (!isReady || isAuthenticated) {
+    return (
+        <div className="min-h-[70vh] flex items-center justify-center p-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+    );
   }
 
   return (
@@ -81,10 +60,10 @@ const Aluno = () => {
               required
               value={inputCode}
               onChange={(e) => setInputCode(e.target.value)}
-              disabled={isLoading}
+              disabled={isLoggingIn}
             />
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : 'Entrar'}
+            <Button type="submit" className="w-full" disabled={isLoggingIn}>
+              {isLoggingIn ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : 'Entrar'}
             </Button>
           </form>
           <div className="mt-6 space-y-2 text-center">

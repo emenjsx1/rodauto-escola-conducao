@@ -1,58 +1,120 @@
 import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
-const STUDENT_AUTH_KEY = 'rodauto_student_code';
+interface AuthState {
+  studentCode: string | null;
+  isAuthenticated: boolean;
+  userId: string | null;
+}
 
-// Função auxiliar para ler o estado inicial do sessionStorage
-const getInitialAuthState = () => {
-  if (typeof window !== 'undefined') {
-    const storedCode = sessionStorage.getItem(STUDENT_AUTH_KEY);
-    if (storedCode) {
-      return {
-        code: storedCode,
-        isAuthenticated: true,
-      };
-    }
+const getInitialAuthState = (): AuthState => {
+  const session = supabase.auth.getSession();
+  const user = session?.data?.session?.user;
+  
+  if (user) {
+    // Tentativa de extrair o student_code do JWT (se existir)
+    const studentCode = user.user_metadata?.student_code || null;
+    
+    return {
+      studentCode: studentCode,
+      isAuthenticated: true,
+      userId: user.id,
+    };
   }
   return {
-    code: null,
+    studentCode: null,
     isAuthenticated: false,
+    userId: null,
   };
 };
 
 export function useStudentAuth() {
-  const initial = getInitialAuthState();
-  const [studentCode, setStudentCode] = useState<string | null>(initial.code);
-  const [isAuthenticated, setIsAuthenticated] = useState(initial.isAuthenticated);
+  const [authState, setAuthState] = useState<AuthState>(getInitialAuthState());
+  const [isReady, setIsReady] = useState(false);
 
-  // O useEffect agora é usado apenas para garantir que o estado está sincronizado
-  // e para lidar com possíveis mudanças externas (embora sessionStorage não dispare eventos).
-  // Mantemos o useEffect vazio para evitar re-renderizações desnecessárias após a inicialização síncrona.
   useEffect(() => {
-    // Se o estado inicial foi lido, não precisamos fazer nada aqui,
-    // a menos que queiramos reagir a eventos de armazenamento, o que é complexo para sessionStorage.
-    // A lógica principal de leitura já está na inicialização.
+    // Monitora mudanças de estado de autenticação do Supabase
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+        const user = session?.user;
+        if (user) {
+          // O student_code é injetado no user_metadata pela Edge Function
+          const studentCode = user.user_metadata?.student_code || null;
+          setAuthState({
+            studentCode: studentCode,
+            isAuthenticated: true,
+            userId: user.id,
+          });
+        }
+      } else if (event === 'SIGNED_OUT') {
+        setAuthState({
+          studentCode: null,
+          isAuthenticated: false,
+          userId: null,
+        });
+      }
+      setIsReady(true);
+    });
+
+    // Verifica o estado inicial após a montagem
+    supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) {
+            const user = session.user;
+            const studentCode = user.user_metadata?.student_code || null;
+            setAuthState({
+                studentCode: studentCode,
+                isAuthenticated: true,
+                userId: user.id,
+            });
+        }
+        setIsReady(true);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
-  const login = (code: string) => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem(STUDENT_AUTH_KEY, code);
-      setStudentCode(code);
-      setIsAuthenticated(true);
+  const login = async (code: string) => {
+    setIsReady(false);
+    try {
+      // 1. Chama a Edge Function para autenticar e obter o JWT
+      const { data, error } = await supabase.functions.invoke('student-auth', {
+        body: { student_code: code },
+      });
+
+      if (error) throw error;
+      if (!data || !data.token) throw new Error("Falha ao gerar token.");
+
+      // 2. Usa o JWT para criar uma sessão Supabase no cliente
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: data.token,
+        refresh_token: data.token, // Usamos o mesmo token para simplificar, embora não seja um refresh token real
+      });
+
+      if (sessionError) throw sessionError;
+
+      // O onAuthStateChange cuidará de atualizar o estado
+      return true;
+
+    } catch (err) {
+      console.error('Erro de login do aluno:', err);
+      toast.error("Erro ao tentar entrar. Verifique o código ou status de pagamento.");
+      setAuthState({ studentCode: null, isAuthenticated: false, userId: null });
+      return false;
+    } finally {
+      setIsReady(true);
     }
   };
 
-  const logout = () => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem(STUDENT_AUTH_KEY);
-      setStudentCode(null);
-      setIsAuthenticated(false);
-    }
+  const logout = async () => {
+    await supabase.auth.signOut();
+    setAuthState({ studentCode: null, isAuthenticated: false, userId: null });
   };
 
   return {
-    studentCode,
-    isAuthenticated,
+    ...authState,
     login,
     logout,
+    isReady,
   };
 }

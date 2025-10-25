@@ -1,0 +1,80 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
+import { sign } from "https://deno.land/x/djwt@v2.8/mod.ts";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Content-Type': 'application/json',
+};
+
+// O segredo JWT é lido do ambiente Supabase
+const SUPABASE_JWT_SECRET = Deno.env.get('SUPABASE_JWT_SECRET');
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { student_code } = await req.json();
+
+    if (!student_code) {
+      return new Response(JSON.stringify({ error: 'Student code is required' }), {
+        status: 400,
+        headers: corsHeaders,
+      });
+    }
+
+    // Cria um cliente Supabase com a chave de serviço para acesso seguro ao banco de dados
+    const supabaseService = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    );
+
+    // 1. Verifica se o código existe e se o pagamento foi aprovado
+    const { data: enrollment, error: dbError } = await supabaseService
+      .from('enrollments')
+      .select('id, full_name, payment_status')
+      .eq('student_code', student_code.toUpperCase())
+      .eq('payment_status', 'approved')
+      .single();
+
+    if (dbError || !enrollment) {
+      return new Response(JSON.stringify({ error: 'Invalid or unapproved student code.' }), {
+        status: 401,
+        headers: corsHeaders,
+      });
+    }
+
+    if (!SUPABASE_JWT_SECRET) {
+        throw new Error("JWT Secret not configured.");
+    }
+
+    // 2. Gera um JWT personalizado
+    const payload = {
+      // Claims padrão do Supabase
+      aud: "authenticated",
+      exp: Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 7), // 7 dias de validade
+      sub: enrollment.id, // Usamos o enrollment ID como subject (uid)
+      role: "authenticated",
+      
+      // Claim personalizado para RLS
+      student_code: student_code.toUpperCase(),
+    };
+
+    const token = await sign({ alg: "HS256", typ: "JWT" }, payload, SUPABASE_JWT_SECRET);
+
+    return new Response(JSON.stringify({ token, user_id: enrollment.id, full_name: enrollment.full_name }), {
+      status: 200,
+      headers: corsHeaders,
+    });
+
+  } catch (error) {
+    console.error('Edge Function Error:', error);
+    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+      status: 500,
+      headers: corsHeaders,
+    });
+  }
+});
