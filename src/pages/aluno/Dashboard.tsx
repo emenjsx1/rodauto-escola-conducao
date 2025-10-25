@@ -107,6 +107,21 @@ const Dashboard = () => {
   const minTheoreticalExamDate = startDate ? addDays(startDate, MIN_DAYS_FOR_THEORETICAL_EXAM) : null;
   const isTimeConstraintMet = minTheoreticalExamDate && isBefore(new Date(), minTheoreticalExamDate);
 
+  // Detalhes do Status de Pagamento
+  let paymentDetailsText = paymentStatus.description;
+  if (isPartialPayment) {
+    if (isFullyPaid) {
+        paymentDetailsText = `Pagamento total de ${enrollment.total_price.toLocaleString('pt-MZ')} MZN aprovado.`;
+    } else if (enrollment.payment_status === 'approved') {
+        paymentDetailsText = `1ª Parcela (${enrollment.amount_paid.toLocaleString('pt-MZ')} MZN) aprovada. Falta a 2ª parcela de ${(enrollment.total_price - enrollment.amount_paid).toLocaleString('pt-MZ')} MZN.`;
+    } else if (enrollment.payment_status === 'review') {
+        paymentDetailsText = `Comprovante da 2ª parcela em revisão. Valor total: ${enrollment.total_price.toLocaleString('pt-MZ')} MZN.`;
+    }
+  } else if (enrollment.payment_status === 'approved') {
+    paymentDetailsText = `Pagamento total de ${enrollment.total_price.toLocaleString('pt-MZ')} MZN aprovado.`;
+  }
+
+
   return (
     <StudentLayout title="Dashboard do Aluno">
       <div className="space-y-6">
@@ -199,7 +214,7 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{paymentStatus.text}</div>
-              <p className="text-xs text-muted-foreground">{paymentStatus.description}</p>
+              <p className="text-xs text-muted-foreground mt-1">{paymentDetailsText}</p>
             </CardContent>
           </Card>
           
