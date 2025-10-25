@@ -84,7 +84,15 @@ export function useStudentAuth() {
         body: { student_code: code },
       });
 
-      if (error) throw error;
+      if (error) {
+        // Se a Edge Function retornar um erro 401 com a mensagem específica
+        if (error.message.includes('Invalid or unapproved student code')) {
+            toast.error("Acesso negado. Verifique se o seu pagamento foi aprovado.");
+        } else {
+            toast.error("Erro ao tentar entrar. Tente novamente mais tarde.");
+        }
+        throw error;
+      }
       if (!data || !data.token) throw new Error("Falha ao gerar token.");
 
       // 2. Usa o JWT para criar uma sessão Supabase no cliente
@@ -100,7 +108,10 @@ export function useStudentAuth() {
 
     } catch (err) {
       console.error('Erro de login do aluno:', err);
-      toast.error("Erro ao tentar entrar. Verifique o código ou status de pagamento.");
+      // Se o erro já foi tratado acima, não exibe o toast genérico
+      if (!err.message.includes('Invalid or unapproved student code')) {
+        toast.error("Erro desconhecido ao tentar entrar.");
+      }
       setAuthState({ studentCode: null, isAuthenticated: false, userId: null });
       return false;
     } finally {
