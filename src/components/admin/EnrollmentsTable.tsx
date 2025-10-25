@@ -17,7 +17,8 @@ interface Enrollment {
   payment_method: string | null;
   payment_status: 'pending' | 'approved' | 'rejected';
   payment_receipt_url: string | null;
-  id_document_url: string | null; // Novo campo
+  id_document_url: string | null; // Frente do BI
+  id_document_back_url: string | null; // Verso do BI (Novo)
   created_at: string;
 }
 
@@ -94,7 +95,7 @@ const EnrollmentsTable: React.FC = () => {
     }
   };
 
-  const handleDownloadFile = (filePath: string, type: 'receipt' | 'id') => {
+  const handleDownloadFile = (filePath: string, type: 'receipt' | 'id_front' | 'id_back') => {
     if (!filePath) return;
 
     try {
@@ -110,7 +111,7 @@ const EnrollmentsTable: React.FC = () => {
       }
     } catch (error) {
       console.error(`Error generating download URL for ${type}:`, error);
-      toast.error(`Erro ao gerar link de download do ${type === 'receipt' ? 'comprovante' : 'documento'}.`);
+      toast.error(`Erro ao gerar link de download do documento.`);
     }
   };
 
@@ -154,13 +155,23 @@ const EnrollmentsTable: React.FC = () => {
               <TableCell>{enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
               <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
               <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
-              <TableCell className="text-center space-x-1">
+              <TableCell className="text-center space-x-1 min-w-[120px]">
                 {enrollment.id_document_url && (
                   <Button 
                     variant="outline" 
                     size="icon" 
-                    onClick={() => handleDownloadFile(enrollment.id_document_url!, 'id')}
-                    title="Ver Documento de ID"
+                    onClick={() => handleDownloadFile(enrollment.id_document_url!, 'id_front')}
+                    title="Ver BI (Frente)"
+                  >
+                    <FileText className="h-4 w-4" />
+                  </Button>
+                )}
+                {enrollment.id_document_back_url && (
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    onClick={() => handleDownloadFile(enrollment.id_document_back_url!, 'id_back')}
+                    title="Ver BI (Verso)"
                   >
                     <FileText className="h-4 w-4" />
                   </Button>
