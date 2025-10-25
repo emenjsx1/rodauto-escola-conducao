@@ -37,7 +37,10 @@ export function useCourses(): UseCoursesResult {
         .select('*')
         .order('category', { ascending: true });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase Error fetching courses:', error);
+        throw error;
+      }
 
       setCourses(data as Course[]);
     } catch (err) {
