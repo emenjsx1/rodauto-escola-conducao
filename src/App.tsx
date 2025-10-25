@@ -18,7 +18,10 @@ import Financeiro from "./pages/admin/Financeiro";
 import Crm from "./pages/admin/Crm";
 import QuizManager from "./pages/admin/QuizManager";
 import CoursesManager from "./pages/admin/CoursesManager";
-import Enrollments from "./pages/admin/Enrollments"; // New Import
+import Enrollments from "./pages/admin/Enrollments";
+import StudentDashboard from "./pages/aluno/Dashboard"; // New Import
+import StudentAulas from "./pages/aluno/Aulas"; // New Import
+import StudentDocumentos from "./pages/aluno/Documentos"; // New Import
 
 const queryClient = new QueryClient();
 
@@ -28,8 +31,9 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Layout>
-          <Routes>
+        <Routes>
+          {/* Public Routes wrapped in Layout */}
+          <Route element={<Layout />}>
             <Route path="/" element={<Index />} />
             <Route path="/sobre" element={<Sobre />} />
             <Route path="/cursos" element={<Cursos />} />
@@ -37,17 +41,25 @@ const App = () => (
             <Route path="/resultados" element={<Resultados />} />
             <Route path="/contactos" element={<Contactos />} />
             <Route path="/aluno" element={<Aluno />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
-            <Route path="/admin/financeiro" element={<Financeiro />} />
-            <Route path="/admin/crm" element={<Crm />} />
-            <Route path="/admin/quiz-manager" element={<QuizManager />} />
-            <Route path="/admin/courses-manager" element={<CoursesManager />} />
-            <Route path="/admin/enrollments" element={<Enrollments />} /> {/* New Route */}
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Layout>
+          </Route>
+
+          {/* Admin Routes (No Layout) */}
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          <Route path="/admin/financeiro" element={<Financeiro />} />
+          <Route path="/admin/crm" element={<Crm />} />
+          <Route path="/admin/quiz-manager" element={<QuizManager />} />
+          <Route path="/admin/courses-manager" element={<CoursesManager />} />
+          <Route path="/admin/enrollments" element={<Enrollments />} />
+
+          {/* Student Portal Routes (No Layout, uses StudentLayout internally) */}
+          <Route path="/aluno/dashboard" element={<StudentDashboard />} />
+          <Route path="/aluno/aulas" element={<StudentAulas />} />
+          <Route path="/aluno/documentos" element={<StudentDocumentos />} />
+
+          {/* CATCH-ALL "*" ROUTE */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
