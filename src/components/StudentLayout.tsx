@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useStudentAuth } from '@/hooks/use-student-auth';
 import { Button } from '@/components/ui/button';
-import { LogOut, GraduationCap, Home, BookOpen, FileText } from 'lucide-react';
+import { LogOut, GraduationCap, Home, BookOpen, FileText, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
@@ -15,6 +15,7 @@ interface StudentLayoutProps {
 const navItems = [
   { href: '/aluno/dashboard', label: 'Dashboard', icon: Home },
   { href: '/aluno/aulas', label: 'Minhas Aulas', icon: BookOpen },
+  { href: '/aluno/exames', label: 'Status dos Exames', icon: TrendingUp }, // Novo item
   { href: '/aluno/documentos', label: 'Documentos', icon: FileText },
 ];
 

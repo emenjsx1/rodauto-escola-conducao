@@ -22,6 +22,7 @@ import Enrollments from "./pages/admin/Enrollments";
 import StudentDashboard from "./pages/aluno/Dashboard";
 import StudentAulas from "./pages/aluno/Aulas";
 import StudentDocumentos from "./pages/aluno/Documentos";
+import StudentExames from "./pages/aluno/Exames"; // Importando a nova página
 
 const queryClient = new QueryClient();
 
@@ -63,6 +64,7 @@ const App = () => (
           <Route path="/aluno/dashboard" element={<StudentDashboard />} />
           <Route path="/aluno/aulas" element={<StudentAulas />} />
           <Route path="/aluno/documentos" element={<StudentDocumentos />} />
+          <Route path="/aluno/exames" element={<StudentExames />} /> {/* Nova Rota */}
 
           {/* CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
