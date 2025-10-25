@@ -11,11 +11,11 @@ import { EnrollmentData } from '@/hooks/use-student-enrollment';
 import { cn } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { format } from 'date-fns';
+import { format, addDays, isBefore } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 interface EditStudentStatusProps {
-  enrollment: EnrollmentData & { total_price: number; amount_paid: number; payment_option: 'total' | 'parcelas' };
+  enrollment: EnrollmentData & { total_price: number; amount_paid: number; payment_option: 'total' | 'parcelas'; start_date: string | null };
   isOpen: boolean;
   onClose: () => void;
   onUpdate: (updatedEnrollment: EnrollmentData) => void;
@@ -47,18 +47,18 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     theoreticalClassesCount,
     practicalClassesCount
 }) => {
-  const [formData, setFormData] = useState<Partial<EnrollmentData>>(enrollment);
+  const [formData, setFormData] = useState<Partial<EnrollmentData & { start_date: string | null }>>(enrollment);
   const [isSaving, setIsSaving] = useState(false);
 
   React.useEffect(() => {
     setFormData(enrollment);
   }, [enrollment]);
 
-  const handleChange = (field: keyof EnrollmentData, value: any) => {
+  const handleChange = (field: keyof EnrollmentData | 'start_date', value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleDateChange = (field: keyof EnrollmentData, date: Date | undefined) => {
+  const handleDateChange = (field: keyof EnrollmentData | 'start_date', date: Date | undefined) => {
     handleChange(field, date ? date.toISOString() : null);
   };
 
@@ -66,8 +66,13 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
   const hasCompletedTheoreticalClasses = theoreticalClassesCount >= 40;
   const hasCompletedPracticalClasses = practicalClassesCount >= 27;
   
+  // Regra de 30 dias (usando 30 dias corridos como proxy para 30 dias úteis)
+  const startDate = formData.start_date ? new Date(formData.start_date) : null;
+  const minTheoreticalExamDate = startDate ? addDays(startDate, 30) : null;
+  const isTimeConstraintMet = !minTheoreticalExamDate || isBefore(new Date(), minTheoreticalExamDate); // Se a data mínima for no futuro, a restrição NÃO foi atendida.
+
   // Regra: Não pode agendar exame teórico sem pagamento total e 40 aulas teóricas
-  const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses;
+  const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses && !isTimeConstraintMet;
   
   // Regra: Não pode agendar exame prático sem pagamento total, aprovação no teórico e 27 aulas práticas
   const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
@@ -79,6 +84,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     
     // Prepara os dados para o Supabase
     const updatePayload = {
+      start_date: formData.start_date, // Incluindo start_date
       theoretical_exam_status: formData.theoretical_exam_status,
       theoretical_exam_date: formData.theoretical_exam_date,
       theoretical_exam_score: formData.theoretical_exam_score ? Number(formData.theoretical_exam_score) : null,
@@ -109,7 +115,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     }
   };
 
-  const renderDateField = (field: keyof EnrollmentData, label: string, disabled: boolean) => {
+  const renderDateField = (field: keyof EnrollmentData | 'start_date', label: string, disabled: boolean) => {
     const dateValue = formData[field] ? new Date(formData[field] as string) : undefined;
     
     return (
@@ -194,6 +200,13 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
             </div>
           )}
 
+          {/* Data de Início */}
+          <div className="border-b pb-4">
+            <h3 className="text-lg font-semibold mb-3">Início do Curso</h3>
+            {renderDateField('start_date', 'Data de Início do Curso', isSaving)}
+            <p className="text-xs text-muted-foreground mt-1">Esta data é usada para calcular o período mínimo de 30 dias para o exame teórico.</p>
+          </div>
+
           {/* Status Final */}
           <div className="border-b pb-4">
             <h3 className="text-lg font-semibold mb-3">Status Final do Curso</h3>
@@ -212,7 +225,10 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
             {!canScheduleTheoreticalExam && isFullyPaid && (
                 <div className="p-3 bg-warning/10 border border-warning/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
                     <Info className="h-4 w-4 mt-1 flex-shrink-0 text-warning" />
-                    <p>Agendamento bloqueado: O aluno precisa de 40 aulas teóricas concluídas.</p>
+                    <p>Agendamento bloqueado: 
+                        {!hasCompletedTheoreticalClasses && ' O aluno precisa de 40 aulas teóricas concluídas.'}
+                        {hasCompletedTheoreticalClasses && isTimeConstraintMet && ` O aluno deve esperar até ${minTheoreticalExamDate ? format(minTheoreticalExamDate, 'dd/MM/yyyy') : 'N/A'} (30 dias após o início).`}
+                    </p>
                 </div>
             )}
 

@@ -8,7 +8,7 @@ import { Loader2, Edit, DollarSign } from 'lucide-react';
 import { EnrollmentData } from '@/hooks/use-student-enrollment';
 import EditStudentStatus from './EditStudentStatus';
 import DataTableFilters from './DataTableFilters';
-import { isSameDay } from 'date-fns';
+import { isSameDay, format } from 'date-fns';
 
 const getStatusBadge = (status: string | null) => {
   if (!status || status === 'pending') {
@@ -36,6 +36,7 @@ interface CrmEnrollmentData extends EnrollmentData {
     payment_option: 'total' | 'parcelas';
     theoretical_classes_count: number;
     practical_classes_count: number;
+    start_date: string | null; // Adicionado
 }
 
 const StudentCrmTable: React.FC = () => {
@@ -62,7 +63,7 @@ const StudentCrmTable: React.FC = () => {
             id, student_code, full_name, category, payment_status, created_at,
             theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
             practical_exam_status, practical_exam_date, practical_exam_score,
-            final_status, total_price, amount_paid, payment_option
+            final_status, total_price, amount_paid, payment_option, start_date
         `)
         .order('created_at', { ascending: false });
 
@@ -71,8 +72,6 @@ const StudentCrmTable: React.FC = () => {
       const enrollmentIds = enrollmentsData.map(e => e.id);
 
       // 2. Buscar contagem de aulas concluídas para todas as inscrições
-      // Nota: Isso pode ser ineficiente para muitos alunos, mas é a forma mais simples no front-end.
-      // Uma função de banco de dados seria melhor, mas vamos manter no front-end por enquanto.
       const { data: classesData, error: classesError } = await supabase
         .from('classes')
         .select('enrollment_id, class_type, status');
@@ -185,18 +184,19 @@ const StudentCrmTable: React.FC = () => {
               <TableHead>Cat.</TableHead>
               <TableHead className="text-center">Pagamento</TableHead>
               <TableHead className="text-right">Valor Pago</TableHead>
-              <TableHead className="text-center">Aulas T.</TableHead> {/* Nova Coluna */}
-              <TableHead className="text-center">Aulas P.</TableHead> {/* Nova Coluna */}
+              <TableHead className="text-center">Aulas T.</TableHead>
+              <TableHead className="text-center">Aulas P.</TableHead>
               <TableHead>Teórico</TableHead>
               <TableHead>Prático</TableHead>
               <TableHead>Status Final</TableHead>
-              <TableHead className="text-right">Ações</TableHead>
+              <TableHead>Data Início</TableHead> {/* Nova Coluna */}
+              <TableHead className="w-[100px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredStudents.length === 0 ? (
                 <TableRow>
-                    <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
+                    <TableCell colSpan={12} className="h-24 text-center text-muted-foreground">
                         Nenhum aluno corresponde aos filtros.
                     </TableCell>
                 </TableRow>
@@ -236,6 +236,9 @@ const StudentCrmTable: React.FC = () => {
                             <TableCell>{getStatusBadge(student.theoretical_exam_status)}</TableCell>
                             <TableCell>{getStatusBadge(student.practical_exam_status)}</TableCell>
                             <TableCell>{getStatusBadge(student.final_status)}</TableCell>
+                            <TableCell className="text-sm">
+                                {student.start_date ? format(new Date(student.start_date), 'dd/MM/yyyy') : 'N/A'}
+                            </TableCell>
                             <TableCell className="text-right">
                             <Button 
                                 variant="outline" 

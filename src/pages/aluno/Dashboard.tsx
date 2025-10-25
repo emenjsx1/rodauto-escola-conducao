@@ -3,24 +3,32 @@ import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStudentAuth } from '@/hooks/use-student-auth';
 import { useStudentEnrollment, EnrollmentData } from '@/hooks/use-student-enrollment';
-import { Clock, CheckCircle, XCircle, Calendar, Loader2, TrendingUp, FileText, DollarSign } from 'lucide-react';
+import { useStudentClassesCount } from '@/hooks/use-student-classes-count'; // Novo hook
+import { Clock, CheckCircle, XCircle, Calendar, Loader2, TrendingUp, FileText, DollarSign, Info, BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import FinalizePayment from '@/components/aluno/FinalizePayment'; // Importando o novo componente
+import FinalizePayment from '@/components/aluno/FinalizePayment';
+import { Progress } from '@/components/ui/progress';
+import { addDays, isBefore } from 'date-fns';
+
+// Constantes de Aulas
+const REQUIRED_THEORETICAL_CLASSES = 40;
+const REQUIRED_PRACTICAL_CLASSES = 27;
+const MIN_DAYS_FOR_THEORETICAL_EXAM = 30; // 30 dias corridos como proxy para dias úteis
 
 // Função auxiliar para determinar o display de status
 const getStatusDisplay = (status: string | null, isFinal: boolean = false) => {
   if (!status || status === 'pending') {
-    return { text: 'Pendente', icon: Clock, color: 'text-orange-500', description: isFinal ? 'Aguardando conclusão dos exames.' : 'Aguardando agendamento/resultado.', badgeVariant: 'secondary' };
+    return { text: 'Pendente', icon: Clock, color: 'text-warning', description: isFinal ? 'Aguardando conclusão dos exames.' : 'Aguardando agendamento/resultado.', badgeVariant: 'secondary' };
   }
   if (status === 'approved' || status === 'concluido') {
-    return { text: isFinal ? 'Concluído' : 'Aprovado', icon: CheckCircle, color: 'text-green-600', description: isFinal ? 'Parabéns! Curso concluído.' : 'Exame concluído com sucesso.', badgeVariant: 'default' };
+    return { text: isFinal ? 'Concluído' : 'Aprovado', icon: CheckCircle, color: 'text-success', description: isFinal ? 'Parabéns! Curso concluído.' : 'Exame concluído com sucesso.', badgeVariant: 'default' };
   }
   if (status === 'rejected' || status === 'reprovado') {
     return { text: isFinal ? 'Reprovado' : 'Reprovado', icon: XCircle, color: 'text-destructive', description: 'Necessário reagendamento ou contato com a secretaria.', badgeVariant: 'destructive' };
   }
   if (status === 'em_curso') {
-    return { text: 'Em Curso', icon: TrendingUp, color: 'text-blue-500', description: 'Continue focado nas aulas e exames.', badgeVariant: 'default' };
+    return { text: 'Em Curso', icon: TrendingUp, color: 'text-primary', description: 'Continue focado nas aulas e exames.', badgeVariant: 'default' };
   }
   if (status === 'review') {
     return { text: 'Em Revisão', icon: Clock, color: 'text-blue-500', description: 'Pagamento em verificação pela administração.', badgeVariant: 'warning' };
@@ -50,8 +58,10 @@ const ExamStatusCard: React.FC<{ title: string, status: string | null, score: nu
 
 
 const Dashboard = () => {
-  const { studentCode } = useStudentAuth();
-  const { enrollment, isLoading, refetch } = useStudentEnrollment(); // Usando refetch
+  const { enrollment, isLoading: isLoadingEnrollment, refetch: refetchEnrollment } = useStudentEnrollment();
+  const { counts, isLoading: isLoadingClasses, refetch: refetchClasses } = useStudentClassesCount();
+
+  const isLoading = isLoadingEnrollment || isLoadingClasses;
 
   if (isLoading) {
     return (
@@ -63,17 +73,39 @@ const Dashboard = () => {
     );
   }
 
-  const paymentStatus = enrollment ? getStatusDisplay(enrollment.payment_status) : getStatusDisplay('');
-  const finalStatus = enrollment ? getStatusDisplay(enrollment.final_status, true) : getStatusDisplay('');
-  const studentName = enrollment?.full_name.split(' ')[0] || 'Aluno';
-  const courseCategory = enrollment?.category || 'N/A';
+  if (!enrollment) {
+    return (
+        <StudentLayout title="Dashboard do Aluno">
+            <div className="text-center p-10 bg-card rounded-lg shadow">
+                <p className="text-lg text-destructive">Não foi possível carregar os dados da sua inscrição.</p>
+            </div>
+        </StudentLayout>
+    );
+  }
+
+  const paymentStatus = getStatusDisplay(enrollment.payment_status);
+  const finalStatus = getStatusDisplay(enrollment.final_status, true);
+  const studentName = enrollment.full_name.split(' ')[0] || 'Aluno';
+  const courseCategory = enrollment.category || 'N/A';
   
-  // Lógica para pagamento parcelado
-  const isPartialPayment = enrollment?.payment_option === 'parcelas';
-  const isFirstPaymentApproved = enrollment?.payment_status === 'approved';
-  const isFullyPaid = enrollment && enrollment.amount_paid >= enrollment.total_price;
-  
+  // Lógica de Pagamento
+  const isPartialPayment = enrollment.payment_option === 'parcelas';
+  const isFirstPaymentApproved = enrollment.payment_status === 'approved';
+  const isFullyPaid = enrollment.amount_paid >= enrollment.total_price;
   const showFinalizePaymentCTA = isPartialPayment && isFirstPaymentApproved && !isFullyPaid;
+  
+  // Lógica de Progresso
+  const theoreticalProgress = Math.min(100, (counts.theoretical / REQUIRED_THEORETICAL_CLASSES) * 100);
+  const practicalProgress = Math.min(100, (counts.practical / REQUIRED_PRACTICAL_CLASSES) * 100);
+  
+  const hasCompletedTheoreticalClasses = counts.theoretical >= REQUIRED_THEORETICAL_CLASSES;
+  const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
+  const hasCompletedPracticalClasses = counts.practical >= REQUIRED_PRACTICAL_CLASSES;
+  
+  // Regra de 30 dias
+  const startDate = enrollment.start_date ? new Date(enrollment.start_date) : null;
+  const minTheoreticalExamDate = startDate ? addDays(startDate, MIN_DAYS_FOR_THEORETICAL_EXAM) : null;
+  const isTimeConstraintMet = minTheoreticalExamDate && isBefore(new Date(), minTheoreticalExamDate);
 
   return (
     <StudentLayout title="Dashboard do Aluno">
@@ -82,7 +114,7 @@ const Dashboard = () => {
         <p className="text-muted-foreground">Acompanhe seu progresso para a Categoria {courseCategory}.</p>
 
         {/* CTA para Pagamento da 2ª Parcela */}
-        {showFinalizePaymentCTA && enrollment && (
+        {showFinalizePaymentCTA && (
             <Card className="border-2 border-green-500 bg-green-50 dark:bg-green-950 shadow-lg">
                 <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle className="text-xl text-green-700 dark:text-green-300 flex items-center">
@@ -94,12 +126,70 @@ const Dashboard = () => {
                         Você optou por pagamento parcelado. Finalize o pagamento da 2ª parcela de <span className="font-bold">{(enrollment.total_price - enrollment.amount_paid).toLocaleString('pt-MZ')} MZN</span> para continuar o curso sem interrupções.
                     </p>
                     <div className="w-full md:w-auto md:ml-4">
-                        <FinalizePayment enrollment={enrollment as any} onUpdate={refetch} />
+                        <FinalizePayment enrollment={enrollment as any} onUpdate={refetchEnrollment} />
                     </div>
                 </CardContent>
             </Card>
         )}
 
+        {/* Progresso das Aulas */}
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-xl flex items-center">
+                    <BookOpen className="h-5 w-5 mr-2 text-primary" /> Progresso das Aulas
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {/* Aulas Teóricas */}
+                <div>
+                    <div className="flex justify-between items-center mb-1">
+                        <span className="font-medium">Aulas Teóricas (40 Requeridas)</span>
+                        <Badge variant={hasCompletedTheoreticalClasses ? 'success' : 'destructive'}>
+                            {counts.theoretical}/{REQUIRED_THEORETICAL_CLASSES}
+                        </Badge>
+                    </div>
+                    <Progress value={theoreticalProgress} className="h-2" indicatorColor={hasCompletedTheoreticalClasses ? "bg-success" : "bg-primary"} />
+                </div>
+                
+                {/* Aulas Práticas */}
+                <div>
+                    <div className="flex justify-between items-center mb-1">
+                        <span className="font-medium">Aulas Práticas (27 Requeridas)</span>
+                        <Badge variant={hasCompletedPracticalClasses ? 'success' : 'destructive'}>
+                            {counts.practical}/{REQUIRED_PRACTICAL_CLASSES}
+                        </Badge>
+                    </div>
+                    <Progress value={practicalProgress} className="h-2" indicatorColor={hasCompletedPracticalClasses ? "bg-success" : "bg-primary"} />
+                </div>
+            </CardContent>
+        </Card>
+
+        {/* Alertas de Exame */}
+        <Card className="p-4 bg-muted/50 border-l-4 border-primary">
+            <h4 className="font-semibold flex items-center mb-2">
+                <Info className="h-4 w-4 mr-2 text-primary" /> Status de Liberação para Exames
+            </h4>
+            <ul className="text-sm space-y-2">
+                <li className={cn("flex items-center", isFullyPaid ? 'text-success' : 'text-destructive')}>
+                    {isFullyPaid ? <CheckCircle className="h-4 w-4 mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
+                    Pagamento Total Aprovado
+                </li>
+                <li className={cn("flex items-center", hasCompletedTheoreticalClasses ? 'text-success' : 'text-destructive')}>
+                    {hasCompletedTheoreticalClasses ? <CheckCircle className="h-4 w-4 mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
+                    40 Aulas Teóricas Concluídas
+                </li>
+                <li className={cn("flex items-center", !isTimeConstraintMet ? 'text-success' : 'text-warning')}>
+                    {!isTimeConstraintMet ? <CheckCircle className="h-4 w-4 mr-2" /> : <Clock className="h-4 w-4 mr-2" />}
+                    Período Mínimo de 30 dias {isTimeConstraintMet && `(Liberação em ${minTheoreticalExamDate?.toLocaleDateString('pt-BR')})`}
+                </li>
+                <li className={cn("flex items-center", theoreticalExamApproved ? 'text-success' : 'text-destructive')}>
+                    {theoreticalExamApproved ? <CheckCircle className="h-4 w-4 mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
+                    Exame Teórico Aprovado (Necessário para Prático)
+                </li>
+            </ul>
+        </Card>
+
+        {/* Status dos Exames */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* 1. Status da Inscrição (Pagamento) */}
           <Card>
@@ -128,19 +218,19 @@ const Dashboard = () => {
           {/* 3. Exame Teórico */}
           <ExamStatusCard 
             title="Exame Teórico" 
-            status={enrollment?.theoretical_exam_status || null} 
-            score={enrollment?.theoretical_exam_score || null} 
+            status={enrollment.theoretical_exam_status} 
+            score={enrollment.theoretical_exam_score} 
           />
 
           {/* 4. Exame Prático */}
           <ExamStatusCard 
             title="Exame Prático" 
-            status={enrollment?.practical_exam_status || null} 
-            score={enrollment?.practical_exam_score || null} 
+            status={enrollment.practical_exam_status} 
+            score={enrollment.practical_exam_score} 
           />
         </div>
 
-        {/* Seção de Aulas (Mantendo mock por enquanto, mas com link) */}
+        {/* Seção de Aulas */}
         <Card className="mt-8">
             <CardHeader>
                 <CardTitle className="text-xl flex items-center">
@@ -149,11 +239,7 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
                 <p className="text-muted-foreground">
-                    {/* Mock data for next class */}
-                    Teórica B: 15/10/2024 às 18:00
-                </p>
-                <p className="text-sm mt-2">
-                    <a href="/aluno/aulas" className="text-primary hover:underline">Ver calendário completo em Minhas Aulas.</a>
+                    Verifique a página <a href="/aluno/aulas" className="text-primary hover:underline font-medium">Minhas Aulas</a> para ver o seu calendário completo.
                 </p>
             </CardContent>
         </Card>
