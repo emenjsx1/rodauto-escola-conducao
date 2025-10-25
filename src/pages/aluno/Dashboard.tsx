@@ -2,12 +2,12 @@ import React from 'react';
 import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStudentAuth } from '@/hooks/use-student-auth';
-import { useEnrollmentData } from '@/hooks/use-enrollment-data';
+import { useStudentEnrollment } from '@/hooks/use-student-enrollment';
 import { Clock, CheckCircle, BookOpen, Calendar, Loader2 } from 'lucide-react';
 
 const Dashboard = () => {
   const { studentCode } = useStudentAuth();
-  const { enrollment, isLoading } = useEnrollmentData();
+  const { enrollment, isLoading } = useStudentEnrollment();
 
   // Mock Data (usado para campos que ainda não estão no DB ou para fallback)
   const mockData = {

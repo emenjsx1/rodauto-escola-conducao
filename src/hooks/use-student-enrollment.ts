@@ -3,20 +3,35 @@ import { supabase } from '@/integrations/supabase/client';
 import { useStudentAuth } from './use-student-auth';
 import { toast } from 'sonner';
 
-interface EnrollmentData {
+export interface EnrollmentData {
+  id: string;
+  student_code: string;
   full_name: string;
   category: string;
   payment_status: 'pending' | 'approved' | 'rejected';
-  // Adicione outros campos que você queira exibir no dashboard
+  
+  // Campos de Exame
+  theoretical_exam_status: 'pending' | 'approved' | 'rejected' | null;
+  theoretical_exam_date: string | null;
+  theoretical_exam_score: number | null;
+  practical_exam_status: 'pending' | 'approved' | 'rejected' | null;
+  practical_exam_date: string | null;
+  practical_exam_score: number | null;
+  
+  // Status Final
+  final_status: 'em_curso' | 'concluido' | 'reprovado' | null;
 }
 
-interface UseEnrollmentDataResult {
+interface UseStudentEnrollmentResult {
   enrollment: EnrollmentData | null;
   isLoading: boolean;
   error: string | null;
 }
 
-export function useEnrollmentData(): UseEnrollmentDataResult {
+/**
+ * Hook para buscar os dados de inscrição de UM aluno logado.
+ */
+export function useStudentEnrollment(): UseStudentEnrollmentResult {
   const { studentCode, isAuthenticated } = useStudentAuth();
   const [enrollment, setEnrollment] = useState<EnrollmentData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,7 +51,12 @@ export function useEnrollmentData(): UseEnrollmentDataResult {
       try {
         const { data, error } = await supabase
           .from('enrollments')
-          .select('full_name, category, payment_status')
+          .select(`
+            id, student_code, full_name, category, payment_status,
+            theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
+            practical_exam_status, practical_exam_date, practical_exam_score,
+            final_status
+          `)
           .eq('student_code', studentCode)
           .single();
 
