@@ -3,9 +3,10 @@ import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStudentAuth } from '@/hooks/use-student-auth';
 import { useStudentEnrollment, EnrollmentData } from '@/hooks/use-student-enrollment';
-import { Clock, CheckCircle, XCircle, Calendar, Loader2, TrendingUp, FileText } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, Calendar, Loader2, TrendingUp, FileText, DollarSign } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import FinalizePayment from '@/components/aluno/FinalizePayment'; // Importando o novo componente
 
 // Função auxiliar para determinar o display de status
 const getStatusDisplay = (status: string | null, isFinal: boolean = false) => {
@@ -20,6 +21,9 @@ const getStatusDisplay = (status: string | null, isFinal: boolean = false) => {
   }
   if (status === 'em_curso') {
     return { text: 'Em Curso', icon: TrendingUp, color: 'text-blue-500', description: 'Continue focado nas aulas e exames.', badgeVariant: 'default' };
+  }
+  if (status === 'review') {
+    return { text: 'Em Revisão', icon: Clock, color: 'text-blue-500', description: 'Pagamento em verificação pela administração.', badgeVariant: 'warning' };
   }
   return { text: 'N/A', icon: Clock, color: 'text-muted-foreground', description: 'Status desconhecido.', badgeVariant: 'outline' };
 };
@@ -47,7 +51,7 @@ const ExamStatusCard: React.FC<{ title: string, status: string | null, score: nu
 
 const Dashboard = () => {
   const { studentCode } = useStudentAuth();
-  const { enrollment, isLoading } = useStudentEnrollment();
+  const { enrollment, isLoading, refetch } = useStudentEnrollment(); // Usando refetch
 
   if (isLoading) {
     return (
@@ -63,12 +67,38 @@ const Dashboard = () => {
   const finalStatus = enrollment ? getStatusDisplay(enrollment.final_status, true) : getStatusDisplay('');
   const studentName = enrollment?.full_name.split(' ')[0] || 'Aluno';
   const courseCategory = enrollment?.category || 'N/A';
+  
+  // Lógica para pagamento parcelado
+  const isPartialPayment = enrollment?.payment_option === 'parcelas';
+  const isFirstPaymentApproved = enrollment?.payment_status === 'approved';
+  const isFullyPaid = enrollment && enrollment.amount_paid >= enrollment.total_price;
+  
+  const showFinalizePaymentCTA = isPartialPayment && isFirstPaymentApproved && !isFullyPaid;
 
   return (
     <StudentLayout title="Dashboard do Aluno">
       <div className="space-y-6">
         <h3 className="text-xl font-semibold">Bem-vindo(a), {studentName}!</h3>
         <p className="text-muted-foreground">Acompanhe seu progresso para a Categoria {courseCategory}.</p>
+
+        {/* CTA para Pagamento da 2ª Parcela */}
+        {showFinalizePaymentCTA && enrollment && (
+            <Card className="border-2 border-green-500 bg-green-50 dark:bg-green-950 shadow-lg">
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <CardTitle className="text-xl text-green-700 dark:text-green-300 flex items-center">
+                        <DollarSign className="h-6 w-6 mr-2" /> Pagamento Pendente
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+                    <p className="text-sm text-foreground">
+                        Você optou por pagamento parcelado. Finalize o pagamento da 2ª parcela de <span className="font-bold">{(enrollment.total_price - enrollment.amount_paid).toLocaleString('pt-MZ')} MZN</span> para continuar o curso sem interrupções.
+                    </p>
+                    <div className="w-full md:w-auto md:ml-4">
+                        <FinalizePayment enrollment={enrollment as any} onUpdate={refetch} />
+                    </div>
+                </CardContent>
+            </Card>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* 1. Status da Inscrição (Pagamento) */}

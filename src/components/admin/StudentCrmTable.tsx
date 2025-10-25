@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Edit } from 'lucide-react';
+import { Loader2, Edit, DollarSign } from 'lucide-react';
 import { EnrollmentData } from '@/hooks/use-student-enrollment';
 import EditStudentStatus from './EditStudentStatus';
 import DataTableFilters from './DataTableFilters';
@@ -23,14 +23,24 @@ const getStatusBadge = (status: string | null) => {
   if (status === 'em_curso') {
     return <Badge variant="default">Em Curso</Badge>;
   }
+  if (status === 'review') {
+    return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>;
+  }
   return <Badge variant="outline">N/A</Badge>;
 };
 
+// Estendendo o tipo para incluir os campos de pagamento necessários
+interface CrmEnrollmentData extends EnrollmentData {
+    total_price: number;
+    amount_paid: number;
+    payment_option: 'total' | 'parcelas';
+}
+
 const StudentCrmTable: React.FC = () => {
-  const [allStudents, setAllStudents] = useState<EnrollmentData[]>([]);
+  const [allStudents, setAllStudents] = useState<CrmEnrollmentData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState<EnrollmentData | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<CrmEnrollmentData | null>(null);
 
   // Estados de Filtro
   const [searchTerm, setSearchTerm] = useState('');
@@ -49,13 +59,13 @@ const StudentCrmTable: React.FC = () => {
             id, student_code, full_name, category, payment_status, created_at,
             theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
             practical_exam_status, practical_exam_date, practical_exam_score,
-            final_status
+            final_status, total_price, amount_paid, payment_option
         `)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
 
-      setAllStudents(data as EnrollmentData[]);
+      setAllStudents(data as CrmEnrollmentData[]);
     } catch (error) {
       console.error('Error fetching students:', error);
       toast.error("Erro ao carregar a lista de alunos.");
@@ -84,16 +94,17 @@ const StudentCrmTable: React.FC = () => {
     return filtered;
   }, [allStudents, searchTerm, dateFilter]);
 
-  const handleEdit = (student: EnrollmentData) => {
+  const handleEdit = (student: CrmEnrollmentData) => {
     setSelectedStudent(student);
     setIsModalOpen(true);
   };
 
   const handleUpdate = (updatedEnrollment: EnrollmentData) => {
+    // O hook useStudentEnrollment não tem todos os campos, então precisamos garantir que o tipo seja CrmEnrollmentData
     setAllStudents(prev => 
-      prev.map(s => s.id === updatedEnrollment.id ? updatedEnrollment : s)
+      prev.map(s => s.id === updatedEnrollment.id ? { ...s, ...updatedEnrollment } as CrmEnrollmentData : s)
     );
-    setSelectedStudent(updatedEnrollment);
+    setSelectedStudent(prev => prev ? { ...prev, ...updatedEnrollment } as CrmEnrollmentData : null);
   };
   
   const handleClearFilters = () => {
@@ -135,7 +146,8 @@ const StudentCrmTable: React.FC = () => {
               <TableHead>Código</TableHead>
               <TableHead>Nome</TableHead>
               <TableHead>Categoria</TableHead>
-              <TableHead>Pagamento</TableHead>
+              <TableHead className="text-center">Pagamento</TableHead> {/* Status de Pagamento */}
+              <TableHead className="text-right">Valor Pago</TableHead> {/* Novo */}
               <TableHead>Teórico</TableHead>
               <TableHead>Prático</TableHead>
               <TableHead>Status Final</TableHead>
@@ -145,32 +157,49 @@ const StudentCrmTable: React.FC = () => {
           <TableBody>
             {filteredStudents.length === 0 ? (
                 <TableRow>
-                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                    <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                         Nenhum aluno corresponde aos filtros.
                     </TableCell>
                 </TableRow>
             ) : (
-                filteredStudents.map((student) => (
-                <TableRow key={student.id}>
-                    <TableCell className="font-medium">{student.student_code}</TableCell>
-                    <TableCell>{student.full_name}</TableCell>
-                    <TableCell>Cat. {student.category}</TableCell>
-                    <TableCell>{getStatusBadge(student.payment_status)}</TableCell>
-                    <TableCell>{getStatusBadge(student.theoretical_exam_status)}</TableCell>
-                    <TableCell>{getStatusBadge(student.practical_exam_status)}</TableCell>
-                    <TableCell>{getStatusBadge(student.final_status)}</TableCell>
-                    <TableCell className="text-right">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => handleEdit(student)}
-                    >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Editar
-                    </Button>
-                    </TableCell>
-                </TableRow>
-                ))
+                filteredStudents.map((student) => {
+                    const isFullyPaid = student.amount_paid >= student.total_price;
+                    const paymentDisplay = isFullyPaid 
+                        ? <Badge variant="success">Pago Total</Badge> 
+                        : student.payment_option === 'parcelas' 
+                        ? <Badge variant="warning">Parcial</Badge>
+                        : getStatusBadge(student.payment_status);
+
+                    return (
+                        <TableRow key={student.id}>
+                            <TableCell className="font-medium">{student.student_code}</TableCell>
+                            <TableCell>{student.full_name}</TableCell>
+                            <TableCell>Cat. {student.category}</TableCell>
+                            <TableCell className="text-center">{paymentDisplay}</TableCell>
+                            <TableCell className="text-right font-semibold">
+                                {student.amount_paid.toLocaleString('pt-MZ')} MZN 
+                                {student.payment_option === 'parcelas' && !isFullyPaid && (
+                                    <span className="text-xs text-muted-foreground block">
+                                        / {student.total_price.toLocaleString('pt-MZ')} MZN
+                                    </span>
+                                )}
+                            </TableCell>
+                            <TableCell>{getStatusBadge(student.theoretical_exam_status)}</TableCell>
+                            <TableCell>{getStatusBadge(student.practical_exam_status)}</TableCell>
+                            <TableCell>{getStatusBadge(student.final_status)}</TableCell>
+                            <TableCell className="text-right">
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => handleEdit(student)}
+                            >
+                                <Edit className="h-4 w-4 mr-2" />
+                                Editar
+                            </Button>
+                            </TableCell>
+                        </TableRow>
+                    );
+                })
             )}
           </TableBody>
         </Table>
