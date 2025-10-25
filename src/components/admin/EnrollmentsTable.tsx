@@ -66,13 +66,23 @@ const EnrollmentsTable: React.FC = () => {
     try {
       const { error } = await supabase
         .from('enrollments')
-        .update({ payment_status: newStatus })
+        .update({ 
+          payment_status: newStatus,
+          // Se aprovado, registra a data de aprovação
+          payment_approved: newStatus === 'approved',
+          payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
+        })
         .eq('id', id);
 
       if (error) throw error;
 
       setEnrollments(prev => 
-        prev.map(e => e.id === id ? { ...e, payment_status: newStatus } : e)
+        prev.map(e => e.id === id ? { 
+          ...e, 
+          payment_status: newStatus,
+          payment_approved: newStatus === 'approved',
+          payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
+        } : e)
       );
       toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso!`);
     } catch (error) {
@@ -87,7 +97,7 @@ const EnrollmentsTable: React.FC = () => {
     if (!filePath) return;
 
     try {
-      // Generate a signed URL for secure download (even if bucket is public, this is safer)
+      // Usar getPublicUrl para obter o link direto, já que o bucket é público
       const { data } = supabase.storage
         .from('receipts')
         .getPublicUrl(filePath);
