@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Edit, PlusCircle, Calendar as CalendarIcon, BookOpen } from 'lucide-react';
+import { Loader2, Edit, PlusCircle, Calendar as CalendarIcon, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import ClassForm, { ClassFormData } from './ClassForm';
 import { Badge } from '@/components/ui/badge';
@@ -133,6 +133,24 @@ const ClassesTable: React.FC = () => {
     }
   };
 
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Tem certeza que deseja deletar esta aula? Esta ação é irreversível.")) return;
+
+    try {
+      const { error } = await supabase
+        .from('classes')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      toast.success("Aula deletada com sucesso!");
+      fetchClasses();
+    } catch (error) {
+      console.error('Erro ao deletar aula:', error);
+      toast.error("Erro ao deletar a aula.");
+    }
+  };
+
   const handleOpenModal = (classRecord?: ClassRecord) => {
     setEditingClass(classRecord);
     setIsModalOpen(true);
@@ -163,6 +181,7 @@ const ClassesTable: React.FC = () => {
             onSubmit={handleSave}
             isSubmitting={isSubmitting}
             onClose={() => setIsModalOpen(false)}
+            onDelete={editingClass ? handleDelete : undefined} // Passa a função de delete
           />
         </DialogContent>
       </Dialog>
@@ -175,11 +194,11 @@ const ClassesTable: React.FC = () => {
               <TableHead>Aluno</TableHead>
               <TableHead>Código</TableHead>
               <TableHead>Cat.</TableHead>
-              <TableHead className="text-center">Aulas T. Concluídas</TableHead> {/* Nova Coluna */}
+              <TableHead className="text-center">Aulas T. Concluídas</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead>Tópico</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="w-[100px] text-right">Ações</TableHead>
+              <TableHead className="w-[150px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -212,13 +231,20 @@ const ClassesTable: React.FC = () => {
                   </TableCell>
                   <TableCell>{c.topic}</TableCell>
                   <TableCell>{getClassStatusBadge(c.status)}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right space-x-2">
                     <Button 
                       variant="outline" 
                       size="sm" 
                       onClick={() => handleOpenModal(c)}
                     >
                       <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button 
+                      variant="destructive" 
+                      size="sm" 
+                      onClick={() => handleDelete(c.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>

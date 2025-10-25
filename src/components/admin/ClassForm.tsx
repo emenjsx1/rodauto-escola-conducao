@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Save, Calendar as CalendarIcon, CheckCircle, Info } from 'lucide-react';
+import { Loader2, Save, Calendar as CalendarIcon, CheckCircle, Info, Trash2 } from 'lucide-react';
 import { ClassData } from '@/hooks/use-student-classes';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -38,6 +38,7 @@ interface ClassFormProps {
   onSubmit: (data: ClassFormData) => Promise<void>;
   isSubmitting: boolean;
   onClose: () => void;
+  onDelete?: (id: string) => Promise<void>; // Nova prop para exclusão
 }
 
 // Mock de tópicos para simplificar a entrada
@@ -46,7 +47,7 @@ const MOCK_TOPICS = {
     pratica: ['Manobras de Estacionamento', 'Condução em Cidade', 'Condução em Estrada', 'Controle de Embraiagem', 'Revisão Geral'],
 };
 
-const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitting, onClose }) => {
+const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitting, onClose, onDelete }) => {
   const { register, handleSubmit, formState: { errors }, setValue, watch, getValues } = useForm<ClassFormData>({
     resolver: zodResolver(ClassSchema),
     defaultValues: {
@@ -80,7 +81,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
         let query = supabase
             .from('enrollments')
             .select(`
-                id, full_name, payment_status, total_price, amount_paid, theoretical_exam_status,
+                id, full_name, payment_status, total_price, amount_paid, theoretical_exam_status, student_code,
                 classes(class_type, status)
             `);
         
@@ -296,14 +297,27 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
         </div>
       </div>
 
-      <div className="flex justify-end space-x-4 pt-4 border-t">
-        <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-            Cancelar
-        </Button>
-        <Button type="submit" disabled={isSubmitting || !watchedEnrollmentId || isBlocked}>
-          {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-          {initialData ? 'Salvar Alterações' : 'Agendar Aula'}
-        </Button>
+      <div className="flex justify-between pt-4 border-t">
+        {initialData && onDelete && (
+            <Button 
+                type="button" 
+                variant="destructive" 
+                onClick={() => onDelete(initialData.id)}
+                disabled={isSubmitting}
+            >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Deletar Aula
+            </Button>
+        )}
+        <div className={cn("flex space-x-4", !initialData && 'w-full justify-end')}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+                Cancelar
+            </Button>
+            <Button type="submit" disabled={isSubmitting || !watchedEnrollmentId || isBlocked}>
+            {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+            {initialData ? 'Salvar Alterações' : 'Agendar Aula'}
+            </Button>
+        </div>
       </div>
     </form>
   );
