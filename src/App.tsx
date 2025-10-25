@@ -19,11 +19,12 @@ import Crm from "./pages/admin/Crm";
 import QuizManager from "./pages/admin/QuizManager";
 import CoursesManager from "./pages/admin/CoursesManager";
 import Enrollments from "./pages/admin/Enrollments";
+import ClassesManager from "./pages/admin/ClassesManager"; // Importando a nova página
 import StudentDashboard from "./pages/aluno/Dashboard";
 import StudentAulas from "./pages/aluno/Aulas";
 import StudentDocumentos from "./pages/aluno/Documentos";
 import StudentExames from "./pages/aluno/Exames";
-import StudentQuiz from "./pages/aluno/Quiz"; // Importando a nova página
+import StudentQuiz from "./pages/aluno/Quiz";
 
 const queryClient = new QueryClient();
 
@@ -60,13 +61,14 @@ const App = () => (
           <Route path="/admin/quiz-manager" element={<QuizManager />} />
           <Route path="/admin/courses-manager" element={<CoursesManager />} />
           <Route path="/admin/enrollments" element={<Enrollments />} />
+          <Route path="/admin/classes-manager" element={<ClassesManager />} /> {/* Nova Rota */}
 
           {/* Student Portal Routes (No Layout, uses StudentLayout internally) */}
           <Route path="/aluno/dashboard" element={<StudentDashboard />} />
           <Route path="/aluno/aulas" element={<StudentAulas />} />
           <Route path="/aluno/documentos" element={<StudentDocumentos />} />
           <Route path="/aluno/exames" element={<StudentExames />} />
-          <Route path="/aluno/quiz" element={<StudentQuiz />} /> {/* Nova Rota */}
+          <Route path="/aluno/quiz" element={<StudentQuiz />} />
 
           {/* CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
