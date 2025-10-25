@@ -11,7 +11,7 @@ const Index = () => {
       {/* 1. Hero Section */}
       <section 
         className={cn(
-          "relative h-[60vh] flex items-center justify-center text-center p-4 md:p-8",
+          "relative h-[70vh] flex items-center justify-center text-center px-4 py-16 md:p-8", // Aumentei a altura e o padding vertical no mobile
           "bg-gradient-to-br from-primary to-primary-light" // Gradiente Vermelho Rodauto
         )}
       >
@@ -23,15 +23,15 @@ const Index = () => {
         ></div>
         
         <div className="relative z-10 max-w-4xl text-white">
-          <h1 className="text-4xl md:text-6xl font-extrabold mb-4 leading-tight font-heading">
+          <h1 className="text-3xl md:text-5xl font-extrabold mb-4 leading-tight font-heading">
             Forma condutores responsáveis e seguros
           </h1>
-          <p className="text-lg md:text-xl mb-8">
+          <p className="text-base md:text-xl mb-8">
             A RODAUTO é a sua escola de condução de excelência em Moçambique.
           </p>
           <Link to="/inscricao">
             {/* Botão Primário (Vermelho) */}
-            <Button size="lg" className="bg-primary text-primary-foreground text-lg px-8 py-6 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary-hover">
+            <Button size="lg" className="bg-primary text-primary-foreground text-base px-6 py-5 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary-hover">
               Fazer Inscrição
             </Button>
           </Link>

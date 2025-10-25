@@ -6,10 +6,10 @@
 
 @layer base {
   :root {
-    /* Cores Principais (Vermelho/Laranja Rodauto: #E63946) */
-    --primary: 355 76% 56%; /* #E63946 */
-    --primary-hover: 355 70% 47%; /* #C62828 */
-    --primary-light: 355 76% 63%; /* #EF5350 */
+    /* Cores Principais (Vermelho Mais Forte: #D32F2F) */
+    --primary: 355 65% 51%; /* #D32F2F */
+    --primary-hover: 355 60% 42%; /* #B71C1C */
+    --primary-light: 355 65% 60%; /* #E57373 */
     --primary-foreground: 0 0% 100%; /* White */
 
     /* Backgrounds e Textos */
@@ -21,7 +21,7 @@
     /* Bordas e Inputs */
     --border: 0 0% 88%; /* #E0E0E0 (Cinza Médio) */
     --input: 0 0% 88%;
-    --ring: 355 76% 56%; /* Primary */
+    --ring: 355 65% 51%; /* Primary */
 
     /* Cards e Popovers */
     --card: 0 0% 100%;
@@ -48,19 +48,19 @@
     /* Sidebar (Ajustado para o novo esquema de cores) */
     --sidebar-background: 0 0% 96%; /* F5F5F5 */
     --sidebar-foreground: 220 13% 25%;
-    --sidebar-primary: 355 76% 56%; /* New Primary Red */
+    --sidebar-primary: 355 65% 51%; /* New Primary Red */
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 355 76% 56%; /* New Primary Red */
+    --sidebar-accent: 355 65% 51%; /* New Primary Red */
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 0 0% 88%;
-    --sidebar-ring: 355 76% 56%;
+    --sidebar-ring: 355 65% 51%;
   }
 
   /* Dark Mode (Mantido o esquema padrão, mas ajustando cores principais) */
   .dark {
-    --primary: 355 76% 56%;
-    --primary-hover: 355 70% 47%;
-    --primary-light: 355 76% 63%;
+    --primary: 355 65% 51%;
+    --primary-hover: 355 60% 42%;
+    --primary-light: 355 65% 60%;
     --primary-foreground: 0 0% 100%;
 
     --background: 222.2 84% 4.9%;
@@ -79,7 +79,7 @@
     --destructive-foreground: 210 40% 98%;
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 355 76% 56%; /* New Primary Red */
+    --ring: 355 65% 51%; /* New Primary Red */
     
     --success: 122 39% 63%;
     --warning: 36 100% 50%;
