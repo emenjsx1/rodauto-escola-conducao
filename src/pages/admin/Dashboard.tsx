@@ -4,26 +4,28 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { BarChart3, DollarSign, Users, GraduationCap, HelpCircle, BookOpen, Eye, CheckCircle, Clock, FileText } from 'lucide-react';
+import { BarChart3, DollarSign, Users, GraduationCap, HelpCircle, BookOpen, Eye, CheckCircle, Clock, FileText, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-// Placeholder data for stats
-const stats = [
-  { title: "Total de Alunos", value: "125", description: "Alunos registrados", icon: Users, color: "text-primary" },
-  { title: "Pagamentos Completos", value: "98", description: "Alunos com pagamento aprovado", icon: CheckCircle, color: "text-green-600" },
-  { title: "Aprovados", value: "75", description: "Concluíram com sucesso", icon: GraduationCap, color: "text-blue-600" },
-  { title: "Pendentes", value: "27", description: "Em processo", icon: Clock, color: "text-orange-500" },
-];
+import { useAdminStats } from '@/hooks/use-admin-stats';
 
 const managementCards = [
-  { title: "Gestão de Inscrições", description: "Aprovar pagamentos e ver comprovantes", icon: FileText, link: "/admin/enrollments" }, // New Card
+  { title: "Gestão de Inscrições", description: "Aprovar pagamentos e ver comprovantes", icon: FileText, link: "/admin/enrollments" },
+  { title: "CRM - Gestão de Alunos", description: "Gerenciar status de exames e progresso", icon: Users, link: "/admin/crm" },
   { title: "Gestão Financeira", description: "Controle de pagamentos e receitas", icon: DollarSign, link: "/admin/financeiro" },
-  { title: "CRM - Gestão de Alunos", description: "Sistema completo de relacionamento", icon: Users, link: "/admin/crm" },
   { title: "Gestão de Quiz", description: "Perguntas e respostas para prática", icon: HelpCircle, link: "/admin/quiz-manager" },
   { title: "Gestão de Cursos", description: "Cursos e categorias oferecidos", icon: BookOpen, link: "/admin/courses-manager" },
 ];
 
 const Dashboard = () => {
+  const { stats, isLoading, error } = useAdminStats();
+
+  const dashboardStats = [
+    { title: "Total de Inscrições", value: stats?.totalStudents.toString() || '...', description: "Inscrições registradas", icon: Users, color: "text-primary" },
+    { title: "Pagamentos Aprovados", value: stats?.approvedPayments.toString() || '...', description: "Inscrições com pagamento confirmado", icon: CheckCircle, color: "text-green-600" },
+    { title: "Pagamentos Pendentes", value: stats?.pendingPayments.toString() || '...', description: "Aguardando aprovação de comprovante", icon: Clock, color: "text-orange-500" },
+    { title: "Alunos em Curso", value: stats?.inCourse.toString() || '...', description: "Alunos ativos com pagamento aprovado", icon: GraduationCap, color: "text-blue-600" },
+  ];
+
   return (
     <AdminLayout title="Painel Administrativo" description="Visão geral e acesso rápido aos sistemas de gestão.">
       <Tabs defaultValue="overview" className="w-full">
@@ -39,25 +41,35 @@ const Dashboard = () => {
 
         {/* Tab 1: Visão Geral */}
         <TabsContent value="overview" className="mt-4 space-y-8">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {stats.map((stat) => (
-              <Card key={stat.title}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-                  <stat.icon className={cn("h-4 w-4 text-muted-foreground", stat.color)} />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{stat.value}</div>
-                  <p className="text-xs text-muted-foreground">{stat.description}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          {isLoading ? (
+            <div className="flex justify-center items-center h-40">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : error ? (
+            <div className="text-center p-4 text-destructive border border-destructive/50 rounded-lg">
+                Erro ao carregar dados: {error}
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {dashboardStats.map((stat) => (
+                <Card key={stat.title}>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+                    <stat.icon className={cn("h-4 w-4 text-muted-foreground", stat.color)} />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{stat.value}</div>
+                    <p className="text-xs text-muted-foreground">{stat.description}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
 
           <h3 className="text-xl font-semibold mt-8">Acesso Rápido</h3>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {managementCards.map((card) => (
-              <Card key={card.title} className="flex flex-col justify-between">
+              <Card key={card.title} className="flex flex-col justify-between hover:shadow-lg transition-shadow">
                 <CardHeader>
                   <card.icon className="h-6 w-6 text-primary mb-2" />
                   <CardTitle>{card.title}</CardTitle>
@@ -73,7 +85,7 @@ const Dashboard = () => {
           </div>
         </TabsContent>
 
-        {/* Placeholder Tabs */}
+        {/* Placeholder Tabs (Mantidos para navegação) */}
         <TabsContent value="finance" className="mt-4">
           <Card className="p-6">
             <h3 className="text-xl font-semibold">Gestão Financeira</h3>

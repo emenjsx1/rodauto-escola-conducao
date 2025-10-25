@@ -45,16 +45,14 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
   };
 
   if (!authChecked) {
-    // Exibir um carregador enquanto a verificação de autenticação está em andamento
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
   if (!isAdminAuthenticated()) {
-    // Se a verificação terminou e não está autenticado, retorna null (o redirecionamento já ocorreu)
     return null; 
   }
 
@@ -63,10 +61,10 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
       to={href}
       onClick={() => setIsSidebarOpen(false)}
       className={cn(
-        "flex items-center p-3 rounded-lg transition-colors",
+        "flex items-center p-3 rounded-lg transition-colors text-sm",
         location.pathname === href 
-          ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" 
-          : "hover:bg-sidebar-accent/50 text-sidebar-foreground"
+          ? "bg-primary text-primary-foreground font-semibold hover:bg-primary/90" 
+          : "hover:bg-muted text-foreground"
       )}
     >
       <Icon className="h-5 w-5 mr-3" />
@@ -75,23 +73,15 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex">
-      {/* Mobile Header/Toggle */}
-      <header className="lg:hidden sticky top-0 z-30 w-full bg-primary text-primary-foreground shadow-md flex items-center justify-between h-16 px-4">
-        <h1 className="text-xl font-bold">RODAUTO Admin</h1>
-        <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(true)} className="text-primary-foreground hover:bg-primary/80">
-          <Menu className="h-6 w-6" />
-        </Button>
-      </header>
-
+    <div className="min-h-screen bg-background flex">
       {/* Sidebar (Desktop) */}
-      <aside className="hidden lg:block w-64 bg-sidebar text-sidebar-foreground shadow-lg h-screen sticky top-0 p-4 flex-shrink-0">
+      <aside className="hidden lg:block w-64 bg-card border-r shadow-sm h-screen sticky top-0 p-4 flex-shrink-0">
         <div className="flex items-center mb-6 h-16">
-          <LayoutDashboard size={32} className="text-sidebar-primary mr-2" />
-          <h1 className="text-xl font-bold text-sidebar-primary">RODAUTO Admin</h1>
+          <LayoutDashboard size={32} className="text-primary mr-2" />
+          <h1 className="text-xl font-bold text-primary">RODAUTO Admin</h1>
         </div>
         
-        <Separator className="bg-sidebar-border mb-6" />
+        <Separator className="mb-6" />
 
         <nav className="space-y-2">
           {adminNavItems.map((item) => (
@@ -99,7 +89,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
           ))}
         </nav>
 
-        <div className="mt-8 pt-4 border-t border-sidebar-border absolute bottom-4 w-[calc(100%-32px)]">
+        <div className="mt-8 pt-4 border-t absolute bottom-4 w-[calc(100%-32px)]">
             <Button 
                 variant="destructive" 
                 onClick={handleLogout} 
@@ -111,14 +101,22 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
         </div>
       </aside>
 
-      {/* Sidebar (Mobile Overlay) */}
+      {/* Mobile Header/Toggle and Overlay (Simplified) */}
+      <header className="lg:hidden sticky top-0 z-30 w-full bg-primary text-primary-foreground shadow-md flex items-center justify-between h-16 px-4">
+        <h1 className="text-xl font-bold">RODAUTO Admin</h1>
+        <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(true)} className="text-primary-foreground hover:bg-primary/80">
+          <Menu className="h-6 w-6" />
+        </Button>
+      </header>
+
+      {/* Mobile Sidebar */}
       {isSidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setIsSidebarOpen(false)} />
-          <div className="relative w-64 h-full bg-sidebar text-sidebar-foreground shadow-xl p-4">
+          <div className="relative w-64 h-full bg-card shadow-xl p-4">
             <div className="flex justify-between items-center h-16 mb-6">
-              <h1 className="text-xl font-bold text-sidebar-primary">Menu Admin</h1>
-              <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(false)} className="text-sidebar-foreground hover:bg-sidebar-accent">
+              <h1 className="text-xl font-bold text-primary">Menu Admin</h1>
+              <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(false)} className="text-foreground hover:bg-muted">
                 <X className="h-6 w-6" />
               </Button>
             </div>
@@ -127,7 +125,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
                 <NavLink key={item.href} {...item} />
               ))}
             </nav>
-            <div className="mt-8 pt-4 border-t border-sidebar-border absolute bottom-4 w-[calc(100%-32px)]">
+            <div className="mt-8 pt-4 border-t absolute bottom-4 w-[calc(100%-32px)]">
                 <Button 
                     variant="destructive" 
                     onClick={handleLogout} 
@@ -142,17 +140,11 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto pt-4 lg:pt-0">
-        {/* Desktop Content Header */}
-        <div className="hidden lg:block container mx-auto py-8 px-4 md:px-8">
+      <div className="flex-1 overflow-y-auto">
+        {/* Content Header */}
+        <div className="container mx-auto py-8 px-4 md:px-8">
           <h2 className="text-3xl font-bold text-foreground">{title}</h2>
           <p className="text-muted-foreground mt-1">{description}</p>
-        </div>
-        
-        {/* Mobile Content Header (Below the fixed mobile header) */}
-        <div className="lg:hidden container mx-auto py-4 px-4">
-          <h2 className="text-2xl font-bold text-foreground">{title}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{description}</p>
         </div>
 
         {/* Main Content */}
