@@ -31,7 +31,7 @@ const ClassSchema = z.object({
   notes: z.string().optional(),
 });
 
-export type ClassFormData = z.infer<typeof ClassSchema>;
+export type ClassFormData = z.infer<typeof ClassFormData>;
 
 interface ClassFormProps {
   initialData?: ClassData & { student_code?: string };
