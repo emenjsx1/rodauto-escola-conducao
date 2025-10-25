@@ -62,7 +62,6 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
                 <p className="text-muted-foreground">Lembre-se de estudar para o exame teórico. Utilize o simulador de quiz para praticar!</p>
-            </p>
             </CardContent>
         </Card>
       </div>

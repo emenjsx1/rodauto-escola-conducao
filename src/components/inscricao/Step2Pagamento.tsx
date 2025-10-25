@@ -179,7 +179,7 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
             <span className="text-base font-bold">e-Mola</span>
           </Label>
         </RadioGroup>
-        {errors.paymentMethod && <p className="text-sm text-destructive mt-2">{errors.paymentMethod.message}</p>}
+        {errors.paymentMethod && <p className="text-sm text-destructive mt-2">{errors.paymentMethod.message as string}</p>}
       </div>
 
       {/* Instruções e Upload */}
@@ -196,7 +196,7 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
             <div className="space-y-2">
               <Label htmlFor="transactionId">ID da Transação (Obrigatório)</Label>
               <Input id="transactionId" placeholder="Ex: 1234567890" {...register('transactionId')} />
-              {errors.transactionId && <p className="text-sm text-destructive">{errors.transactionId.message}</p>}
+              {errors.transactionId && <p className="text-sm text-destructive">{errors.transactionId.message as string}</p>}
             </div>
 
             <div className="space-y-2">
@@ -213,7 +213,7 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
                   <CheckCircle size={16} className="mr-1" /> Arquivo selecionado: {watchedPaymentReceipt.name}
                 </p>
               )}
-              {errors.paymentReceipt && <p className="text-sm text-destructive">{errors.paymentReceipt.message}</p>}
+              {errors.paymentReceipt && <p className="text-sm text-destructive">{errors.paymentReceipt.message as string}</p>}
             </div>
           </div>
         </Card>

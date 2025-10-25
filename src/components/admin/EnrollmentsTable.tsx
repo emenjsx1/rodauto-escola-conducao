@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, CheckCircle, XCircle, Download, Eye } from 'lucide-react';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 interface Enrollment {
   id: string;
@@ -156,7 +157,7 @@ const EnrollmentsTable: React.FC = () => {
                 {enrollment.payment_status === 'pending' && (
                   <>
                     <Button 
-                      variant="success" 
+                      className={cn("bg-green-600 hover:bg-green-700 text-white")} 
                       size="sm" 
                       onClick={() => handleStatusUpdate(enrollment.id, 'approved')}
                       disabled={isUpdating === enrollment.id}
