@@ -2,17 +2,20 @@ import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, CheckCircle, XCircle, Clock, Info } from 'lucide-react';
+import { Search, CheckCircle, XCircle, Clock, Info, TrendingUp, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface EnrollmentResult {
   student_code: string;
   full_name: string;
   category: string;
   payment_status: 'pending' | 'approved' | 'rejected';
+  theoretical_exam_status: 'pending' | 'approved' | 'rejected' | null;
+  final_status: 'em_curso' | 'concluido' | 'reprovado' | null;
   created_at: string;
 }
 
@@ -24,7 +27,8 @@ const Resultados = () => {
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentCode.trim()) {
+    const code = studentCode.trim().toUpperCase();
+    if (!code) {
       setError("Por favor, insira um código de estudante.");
       setResult(null);
       return;
@@ -35,11 +39,11 @@ const Resultados = () => {
     setResult(null);
 
     try {
-      // Busca a inscrição pelo student_code
+      // Busca a inscrição pelo student_code, incluindo status de exames
       const { data, error } = await supabase
         .from('enrollments')
-        .select('student_code, full_name, category, payment_status, created_at')
-        .eq('student_code', studentCode.trim())
+        .select('student_code, full_name, category, payment_status, theoretical_exam_status, final_status, created_at')
+        .eq('student_code', code)
         .single();
 
       if (error && error.code === 'PGRST116') { // No rows found
@@ -67,8 +71,8 @@ const Resultados = () => {
       case 'approved':
         return {
           icon: <CheckCircle className="h-10 w-10 text-success" />,
-          title: "Pagamento Aprovado",
-          description: "Sua inscrição está confirmada. Entraremos em contato em breve para agendar suas aulas.",
+          title: "Inscrição Aprovada",
+          description: "Seu pagamento foi confirmado. Você pode acessar o Portal do Aluno para acompanhar suas aulas e exames.",
           badge: <Badge variant="success">Aprovado</Badge>
         };
       case 'rejected':
@@ -87,6 +91,19 @@ const Resultados = () => {
           badge: <Badge variant="warning">Pendente</Badge>
         };
     }
+  };
+
+  const getExamStatusBadge = (status: string | null) => {
+    if (!status || status === 'pending' || status === 'em_curso') {
+      return <Badge variant="warning">Pendente</Badge>;
+    }
+    if (status === 'approved' || status === 'concluido') {
+      return <Badge variant="success">{status === 'concluido' ? 'Concluído' : 'Aprovado'}</Badge>;
+    }
+    if (status === 'rejected' || status === 'reprovado') {
+      return <Badge variant="destructive">{status === 'reprovado' ? 'Reprovado' : 'Rejeitado'}</Badge>;
+    }
+    return <Badge variant="outline">N/A</Badge>;
   };
 
   return (
@@ -150,10 +167,28 @@ const Resultados = () => {
                         <p className="text-foreground">Cat. {result.category}</p>
                     </div>
                     <div className="text-left">
-                        <p className="font-medium">Status:</p>
+                        <p className="font-medium">Status Pagamento:</p>
                         {getStatusDisplay(result.payment_status).badge}
                     </div>
                 </div>
+
+                {/* Detalhes dos Exames (Visível apenas se o pagamento for aprovado) */}
+                {result.payment_status === 'approved' && (
+                    <div className="mt-6 pt-4 border-t border-border grid grid-cols-2 gap-4 text-sm">
+                        <div className="text-left">
+                            <p className="font-medium flex items-center">
+                                <TrendingUp className="h-4 w-4 mr-1 text-primary" /> Exame Teórico:
+                            </p>
+                            {getExamStatusBadge(result.theoretical_exam_status)}
+                        </div>
+                        <div className="text-left">
+                            <p className="font-medium flex items-center">
+                                <FileText className="h-4 w-4 mr-1 text-primary" /> Status Final:
+                            </p>
+                            {getExamStatusBadge(result.final_status)}
+                        </div>
+                    </div>
+                )}
               </div>
             )}
 
