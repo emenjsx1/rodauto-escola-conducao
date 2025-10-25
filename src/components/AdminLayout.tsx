@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { isAdminAuthenticated, logoutAdmin } from '@/lib/admin-auth';
 import { Button } from '@/components/ui/button';
 import { LogOut, LayoutDashboard, Menu, X, DollarSign, Users, HelpCircle, BookOpen, FileText, Loader2, Calendar, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import { useAdminAuth } from '@/hooks/use-admin-auth'; // Usando o novo hook
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -18,7 +18,7 @@ const adminNavItems = [
   { href: '/admin/enrollments', label: 'Inscrições', icon: FileText },
   { href: '/admin/crm', label: 'Gestão de Alunos', icon: Users },
   { href: '/admin/classes-manager', label: 'Gestor de Aulas', icon: Calendar },
-  { href: '/admin/exam-requests', label: 'Pedidos de Exame', icon: Send }, // NOVO ITEM
+  { href: '/admin/exam-requests', label: 'Pedidos de Exame', icon: Send },
   { href: '/admin/financeiro', label: 'Financeiro', icon: DollarSign },
   { href: '/admin/quiz-manager', label: 'Gestor de Quiz', icon: HelpCircle },
   { href: '/admin/courses-manager', label: 'Gestor de Cursos', icon: BookOpen },
@@ -26,36 +26,28 @@ const adminNavItems = [
 
 const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description }) => {
   const navigate = useNavigate();
+  const { isAuthenticated, isAdmin, logout, isReady, user } = useAdminAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    const authenticated = isAdminAuthenticated();
-    console.log('AdminLayout: Checking authentication. Status:', authenticated);
-    
-    if (!authenticated) {
+    if (isReady && !isAuthenticated) {
+      // Se não estiver autenticado (ou se logou mas não é admin, o hook já deslogou)
       navigate('/admin', { replace: true });
-      toast.error("Acesso negado. Faça login como administrador.");
+      // O toast de erro já é disparado pelo hook se o login falhar ou se não for admin
     }
-    setAuthChecked(true);
-  }, [navigate]);
+  }, [isAuthenticated, isReady, navigate]);
 
   const handleLogout = () => {
-    logoutAdmin();
-    toast.info("Sessão encerrada.");
-    navigate('/admin', { replace: true });
+    logout();
+    // A navegação é tratada pelo useEffect
   };
 
-  if (!authChecked) {
+  if (!isReady || (isReady && !isAuthenticated)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
-  }
-
-  if (!isAdminAuthenticated()) {
-    return null; 
   }
 
   const NavLink: React.FC<{ href: string; label: string; icon: React.ElementType }> = ({ href, label, icon: Icon }) => (
@@ -92,6 +84,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
         </nav>
 
         <div className="mt-8 pt-4 border-t absolute bottom-4 w-[calc(100%-32px)]">
+            <p className="text-xs text-muted-foreground mb-2 truncate">Logado como: {user?.email}</p>
             <Button 
                 variant="destructive" 
                 onClick={handleLogout} 
@@ -128,6 +121,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
               ))}
             </nav>
             <div className="mt-8 pt-4 border-t absolute bottom-4 w-[calc(100%-32px)]">
+                <p className="text-xs text-muted-foreground mb-2 truncate">Logado como: {user?.email}</p>
                 <Button 
                     variant="destructive" 
                     onClick={handleLogout} 

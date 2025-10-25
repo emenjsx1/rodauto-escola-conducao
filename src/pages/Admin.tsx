@@ -2,34 +2,46 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Lock } from 'lucide-react';
+import { Lock, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { authenticateAdmin, setAdminAuthenticated, isAdminAuthenticated } from '@/lib/admin-auth';
 import { toast } from 'sonner';
+import { useAdminAuth } from '@/hooks/use-admin-auth';
 
 const Admin = () => {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const { isAuthenticated, login, isReady } = useAdminAuth();
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (isAdminAuthenticated()) {
+    if (isAuthenticated && isReady) {
       navigate('/admin/dashboard', { replace: true });
     }
-  }, [navigate]);
+  }, [isAuthenticated, isReady, navigate]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsLoggingIn(true);
     
-    if (authenticateAdmin(username, password)) {
-      setAdminAuthenticated(true);
-      toast.success("Login de administrador bem-sucedido!");
-      navigate('/admin/dashboard', { replace: true });
+    const success = await login(email, password);
+    
+    if (success) {
+        // O hook useAdminAuth lida com o toast de sucesso e a navegação via useEffect
     } else {
-      toast.error("Credenciais inválidas. Tente novamente.");
-      setPassword('');
+        setPassword('');
     }
+    
+    setIsLoggingIn(false);
   };
+
+  if (!isReady || isAuthenticated) {
+    return (
+        <div className="min-h-[70vh] flex items-center justify-center p-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+    );
+  }
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-4">
@@ -37,26 +49,31 @@ const Admin = () => {
         <CardHeader className="text-center">
           <Lock className="mx-auto h-10 w-10 text-destructive mb-2" />
           <CardTitle className="text-2xl">Rodauto Admin</CardTitle>
-          <p className="text-sm text-muted-foreground">Entre com suas credenciais</p>
+          <p className="text-sm text-muted-foreground">Entre com suas credenciais de administrador</p>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input 
-              placeholder="Usuário (admin)" 
-              aria-label="Usuário"
+              type="email"
+              placeholder="Email" 
+              aria-label="Email"
               required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={isLoggingIn}
             />
             <Input 
               type="password"
-              placeholder="Senha (1234)" 
+              placeholder="Senha" 
               aria-label="Senha"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              disabled={isLoggingIn}
             />
-            <Button type="submit" className="w-full">Entrar</Button>
+            <Button type="submit" className="w-full" disabled={isLoggingIn}>
+                {isLoggingIn ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : 'Entrar'}
+            </Button>
           </form>
         </CardContent>
       </Card>
