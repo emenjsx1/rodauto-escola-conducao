@@ -40,11 +40,11 @@ serve(async (req) => {
       .from('enrollments')
       .select('id, full_name, payment_approved')
       .eq('student_code', upperCaseCode)
-      .eq('payment_approved', true) // <-- VERIFICAÇÃO CORRIGIDA
+      .eq('payment_approved', true)
       .single();
 
     if (dbError) {
-        console.error('DB Error:', dbError);
+        console.error('DB Query Error:', dbError); // Log mais específico
         // Se o erro for 'PGRST116' (no rows found), tratamos como falha de autenticação
         if (dbError.code === 'PGRST116') {
              return new Response(JSON.stringify({ error: 'Invalid or unapproved student code.' }), {
@@ -52,7 +52,11 @@ serve(async (req) => {
                 headers: corsHeaders,
             });
         }
-        throw dbError;
+        // Para qualquer outro erro de DB (ex: falha de conexão, RLS inesperado), retornamos 500
+        return new Response(JSON.stringify({ error: 'Database query failed.' }), {
+            status: 500,
+            headers: corsHeaders,
+        });
     }
     
     if (!enrollment) {
@@ -66,7 +70,11 @@ serve(async (req) => {
     console.log(`Enrollment found for ${enrollment.full_name}. Generating token.`);
 
     if (!SUPABASE_JWT_SECRET) {
-        throw new Error("JWT Secret not configured.");
+        console.error("JWT Secret not configured.");
+        return new Response(JSON.stringify({ error: 'Server configuration error.' }), {
+            status: 500,
+            headers: corsHeaders,
+        });
     }
 
     // 2. Gera um JWT personalizado
@@ -89,7 +97,7 @@ serve(async (req) => {
     });
 
   } catch (error) {
-    console.error('Edge Function Error:', error);
+    console.error('Edge Function General Error:', error);
     return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
       status: 500,
       headers: corsHeaders,
