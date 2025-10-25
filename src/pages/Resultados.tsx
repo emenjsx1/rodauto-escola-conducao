@@ -17,7 +17,7 @@ interface EnrollmentResult {
   category: string;
   total_price: number; // Adicionado para o fluxo de retorno
   payment_option: 'total' | 'parcelas'; // Adicionado para o fluxo de retorno
-  payment_status: 'pending' | 'approved' | 'rejected';
+  payment_status: 'pending' | 'approved' | 'rejected' | 'review'; // Adicionado 'review'
   theoretical_exam_status: 'pending' | 'approved' | 'rejected' | null;
   final_status: 'em_curso' | 'concluido' | 'reprovado' | null;
   created_at: string;
@@ -96,22 +96,38 @@ const Resultados = () => {
           icon: <CheckCircle className="h-10 w-10 text-success" />,
           title: "Inscrição Aprovada",
           description: "Seu pagamento foi confirmado. Você pode acessar o Portal do Aluno para acompanhar suas aulas e exames.",
-          badge: <Badge variant="success">Aprovado</Badge>
+          badge: <Badge variant="success">Aprovado</Badge>,
+          action: null,
+        };
+      case 'review': // NOVO STATUS
+        return {
+          icon: <Clock className="h-10 w-10 text-warning" />,
+          title: "Pagamento em Revisão",
+          description: "Seu comprovante foi recebido e está sendo verificado pela administração. Por favor, aguarde a aprovação.",
+          badge: <Badge variant="warning">Em Revisão</Badge>,
+          action: null,
         };
       case 'rejected':
         return {
           icon: <XCircle className="h-10 w-10 text-destructive" />,
           title: "Pagamento Rejeitado",
           description: "Houve um problema com o comprovante. Por favor, entre em contato com a administração.",
-          badge: <Badge variant="destructive">Rejeitado</Badge>
+          badge: <Badge variant="destructive">Rejeitado</Badge>,
+          action: null,
         };
       case 'pending':
       default:
         return {
           icon: <Clock className="h-10 w-10 text-warning" />,
-          title: "Pagamento Pendente",
-          description: "Seu comprovante está em análise ou ainda não foi enviado. Clique em 'Continuar Pagamento' se precisar enviar o comprovante.",
-          badge: <Badge variant="warning">Pendente</Badge>
+          title: "Inscrição Pendente",
+          description: "Aguardando o envio do comprovante de pagamento e documentos. Clique em 'Continuar Inscrição' para finalizar.",
+          badge: <Badge variant="warning">Pendente</Badge>,
+          action: (
+            <Button onClick={handleContinuePayment} className="w-full">
+                Continuar Inscrição / Enviar Comprovante
+                <ArrowRight className="h-4 w-4 ml-2" />
+            </Button>
+          ),
         };
     }
   };
@@ -170,60 +186,60 @@ const Resultados = () => {
               </div>
             )}
 
-            {result && !isLoading && (
-              <div className="text-center space-y-4 w-full">
-                {getStatusDisplay(result.payment_status).icon}
-                <h3 className="text-2xl font-bold font-heading">{getStatusDisplay(result.payment_status).title}</h3>
-                <p className="text-muted-foreground">{getStatusDisplay(result.payment_status).description}</p>
-                
-                <div className="grid grid-cols-2 gap-4 text-sm pt-4 border-t">
-                    <div className="text-left">
-                        <p className="font-medium">Nome:</p>
-                        <p className="text-foreground">{result.full_name}</p>
-                    </div>
-                    <div className="text-left">
-                        <p className="font-medium">Código:</p>
-                        <p className="text-primary font-mono">{result.student_code}</p>
-                    </div>
-                    <div className="text-left">
-                        <p className="font-medium">Categoria:</p>
-                        <p className="text-foreground">Cat. {result.category}</p>
-                    </div>
-                    <div className="text-left">
-                        <p className="font-medium">Status Pagamento:</p>
-                        {getStatusDisplay(result.payment_status).badge}
-                    </div>
-                </div>
-
-                {/* Botão de Continuar Pagamento (Se pendente) */}
-                {result.payment_status === 'pending' && (
-                    <div className="mt-6 pt-4 border-t">
-                        <Button onClick={handleContinuePayment} className="w-full">
-                            Continuar Inscrição / Enviar Comprovante
-                            <ArrowRight className="h-4 w-4 ml-2" />
-                        </Button>
-                    </div>
-                )}
-
-                {/* Detalhes dos Exames (Visível se o pagamento for aprovado) */}
-                {result.payment_status === 'approved' && (
-                    <div className="mt-6 pt-4 border-t border-border grid grid-cols-2 gap-4 text-sm">
-                        <div className="text-left">
-                            <p className="font-medium flex items-center">
-                                <TrendingUp className="h-4 w-4 mr-1 text-primary" /> Exame Teórico:
-                            </p>
-                            {getExamStatusBadge(result.theoretical_exam_status)}
+            {result && !isLoading && (() => {
+                const display = getStatusDisplay(result.payment_status);
+                return (
+                    <div className="text-center space-y-4 w-full">
+                        {display.icon}
+                        <h3 className="text-2xl font-bold font-heading">{display.title}</h3>
+                        <p className="text-muted-foreground">{display.description}</p>
+                        
+                        <div className="grid grid-cols-2 gap-4 text-sm pt-4 border-t">
+                            <div className="text-left">
+                                <p className="font-medium">Nome:</p>
+                                <p className="text-foreground">{result.full_name}</p>
+                            </div>
+                            <div className="text-left">
+                                <p className="font-medium">Código:</p>
+                                <p className="text-primary font-mono">{result.student_code}</p>
+                            </div>
+                            <div className="text-left">
+                                <p className="font-medium">Categoria:</p>
+                                <p className="text-foreground">Cat. {result.category}</p>
+                            </div>
+                            <div className="text-left">
+                                <p className="font-medium">Status Pagamento:</p>
+                                {display.badge}
+                            </div>
                         </div>
-                        <div className="text-left">
-                            <p className="font-medium flex items-center">
-                                <FileText className="h-4 w-4 mr-1 text-primary" /> Status Final:
-                            </p>
-                            {getExamStatusBadge(result.final_status)}
-                        </div>
+
+                        {/* Botão de Ação (Continuar Pagamento) */}
+                        {display.action && (
+                            <div className="mt-6 pt-4 border-t">
+                                {display.action}
+                            </div>
+                        )}
+
+                        {/* Detalhes dos Exames (Visível se o pagamento for aprovado) */}
+                        {result.payment_status === 'approved' && (
+                            <div className="mt-6 pt-4 border-t border-border grid grid-cols-2 gap-4 text-sm">
+                                <div className="text-left">
+                                    <p className="font-medium flex items-center">
+                                        <TrendingUp className="h-4 w-4 mr-1 text-primary" /> Exame Teórico:
+                                    </p>
+                                    {getExamStatusBadge(result.theoretical_exam_status)}
+                                </div>
+                                <div className="text-left">
+                                    <p className="font-medium flex items-center">
+                                        <FileText className="h-4 w-4 mr-1 text-primary" /> Status Final:
+                                    </p>
+                                    {getExamStatusBadge(result.final_status)}
+                                </div>
+                            </div>
+                        )}
                     </div>
-                )}
-              </div>
-            )}
+                );
+            })()}
 
             {!isLoading && !error && !result && (
                 <p className="text-muted-foreground">

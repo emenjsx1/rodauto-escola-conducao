@@ -16,7 +16,7 @@ interface Enrollment {
   category: string;
   amount_paid: number;
   payment_method: string | null;
-  payment_status: 'pending' | 'approved' | 'rejected';
+  payment_status: 'pending' | 'approved' | 'rejected' | 'review'; // Adicionado 'review'
   payment_receipt_url: string | null;
   id_document_url: string | null; // Frente do BI
   id_document_back_url: string | null; // Verso do BI (Novo)
@@ -29,6 +29,8 @@ const getStatusBadge = (status: Enrollment['payment_status']) => {
       return <Badge variant="success">Aprovado</Badge>;
     case 'rejected':
       return <Badge variant="destructive">Rejeitado</Badge>;
+    case 'review':
+      return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>; // Usando uma cor diferente para 'review'
     case 'pending':
     default:
       return <Badge variant="warning">Pendente</Badge>;
@@ -237,7 +239,7 @@ const EnrollmentsTable: React.FC = () => {
                     </TableCell>
                     <TableCell className="text-right space-x-2 min-w-[200px]">
                         
-                        {enrollment.payment_status === 'pending' && (
+                        {(enrollment.payment_status === 'pending' || enrollment.payment_status === 'review') && (
                         <>
                             <Button 
                             className={cn("bg-success hover:bg-success/90 text-white")} 

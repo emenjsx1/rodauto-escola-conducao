@@ -8,7 +8,7 @@ export interface EnrollmentData {
   student_code: string;
   full_name: string;
   category: string;
-  payment_status: 'pending' | 'approved' | 'rejected';
+  payment_status: 'pending' | 'approved' | 'rejected' | 'review'; // Adicionado 'review'
   
   // Campos de Exame
   theoretical_exam_status: 'pending' | 'approved' | 'rejected' | null;

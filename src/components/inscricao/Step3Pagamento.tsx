@@ -94,7 +94,7 @@ const Step3Pagamento: React.FC<Step3PagamentoProps> = ({ studentData, onBack, on
           payment_method: watchedPaymentMethod,
           transaction_id: watchedTransactionId,
           payment_receipt_url: receiptPath, // Store the path
-          payment_status: 'pending',
+          payment_status: 'review', // ALTERADO: De 'pending' para 'review'
         })
         .eq('id', studentData.id);
 
