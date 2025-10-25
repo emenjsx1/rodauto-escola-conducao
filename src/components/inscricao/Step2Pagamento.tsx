@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Upload, DollarSign, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { InscricaoFormData } from './InscricaoForm';
+import { supabase } from '@/integrations/supabase/client';
 
 // Mock data for payment numbers (Section 6.1)
 const PAYMENT_NUMBERS = {
@@ -25,10 +26,12 @@ const Step2Schema = z.object({
 });
 
 interface StudentData {
+  id: string; // Supabase enrollment ID
   code: string;
   name: string;
   price: number;
   category: string;
+  paymentOption: 'total' | 'parcelas';
 }
 
 interface Step2PagamentoProps {
@@ -41,8 +44,9 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
   const { register, formState: { errors }, watch, setValue, trigger } = useFormContext<InscricaoFormData>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const watchedPaymentOption = watch('paymentOption') || 'total';
+  const watchedPaymentOption = watch('paymentOption') || studentData.paymentOption || 'total';
   const watchedPaymentMethod = watch('paymentMethod');
+  const watchedTransactionId = watch('transactionId');
   const watchedPaymentReceipt = watch('paymentReceipt');
 
   const totalAmount = studentData.price || 0;
@@ -58,7 +62,7 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
     setIsSubmitting(true);
     
     // Validação específica do Step 2
-    const isValid = await trigger(['paymentOption', 'paymentMethod', 'transactionId', 'paymentReceipt']);
+    const isValid = await trigger(['paymentMethod', 'transactionId', 'paymentReceipt']);
 
     if (!isValid) {
       setIsSubmitting(false);
@@ -66,24 +70,42 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
       return;
     }
 
-    // Simulação de Upload e Atualização no Banco (Section 6.1)
+    const receiptFile = watchedPaymentReceipt as File;
+    const fileExtension = receiptFile.name.split('.').pop();
+    const filePath = `${studentData.code}/${studentData.id}_receipt_${Date.now()}.${fileExtension}`;
+
     try {
-      // Simular upload de arquivo (demora 1s)
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // 1. Upload do Comprovante para o Supabase Storage (Bucket 'receipts')
+      const { error: uploadError } = await supabase.storage
+        .from('receipts')
+        .upload(filePath, receiptFile, {
+          cacheControl: '3600',
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      // 2. Obter a URL pública do arquivo (se necessário, mas vamos armazenar o path por segurança)
+      // Para simplificar, vamos armazenar o path e gerar a URL no backend/admin.
       
-      // Simular atualização no banco (Supabase)
-      console.log("Simulando envio de pagamento para aprovação:", {
-        code: studentData.code,
-        amount: amountToPay,
-        method: watchedPaymentMethod,
-        transactionId: watch('transactionId'),
-        receiptFile: watchedPaymentReceipt?.name,
-      });
+      // 3. Atualizar o registro da inscrição no banco de dados
+      const { error: updateError } = await supabase
+        .from('enrollments')
+        .update({
+          payment_method: watchedPaymentMethod,
+          transaction_id: watchedTransactionId,
+          payment_receipt_url: filePath, // Store the path
+          payment_status: 'pending',
+        })
+        .eq('id', studentData.id);
+
+      if (updateError) throw updateError;
 
       toast.success("Comprovante enviado! O pagamento será verificado pelo administrador.");
       onComplete();
 
     } catch (error) {
+      console.error('Erro ao processar o pagamento:', error);
       toast.error("Erro ao processar o pagamento. Tente novamente.");
     } finally {
       setIsSubmitting(false);
@@ -122,31 +144,17 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
         </CardContent>
       </Card>
 
-      {/* Opções de Pagamento */}
+      {/* Opções de Pagamento (Read-only based on Step 1 selection) */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold">Opção de Pagamento</h3>
-        <RadioGroup
-          defaultValue="total"
-          onValueChange={(value) => setValue('paymentOption', value as 'total' | 'parcelas')}
-          className="grid grid-cols-2 gap-4"
-        >
-          <Label
-            htmlFor="total"
-            className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary"
-          >
-            <RadioGroupItem value="total" id="total" className="sr-only" />
-            <span className="text-base font-bold">Pagamento Total</span>
-            <span className="text-sm text-muted-foreground mt-1">{totalAmount.toLocaleString('pt-MZ')} MZN</span>
-          </Label>
-          <Label
-            htmlFor="parcelas"
-            className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary"
-          >
-            <RadioGroupItem value="parcelas" id="parcelas" className="sr-only" />
-            <span className="text-base font-bold">2 Parcelas (50% agora)</span>
-            <span className="text-sm text-muted-foreground mt-1">{amountToPay.toLocaleString('pt-MZ')} MZN</span>
-          </Label>
-        </RadioGroup>
+        <h3 className="text-lg font-semibold">Opção de Pagamento Selecionada</h3>
+        <div className="p-4 rounded-md border bg-muted/50">
+            <p className="font-bold">
+                {watchedPaymentOption === 'total' ? 'Pagamento Total' : '2 Parcelas (50% agora)'}
+            </p>
+            <p className="text-sm text-muted-foreground">
+                Valor a pagar agora: <span className="font-semibold text-foreground">{amountToPay.toLocaleString('pt-MZ')} MZN</span>
+            </p>
+        </div>
       </div>
 
       {/* Método de Pagamento */}

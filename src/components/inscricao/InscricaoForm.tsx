@@ -8,6 +8,7 @@ import Step2Pagamento from './Step2Pagamento';
 import Step3Conclusao from './Step3Conclusao';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
 
 // Definindo o esquema completo do formulário (incluindo campos de upload)
 const InscricaoSchema = Step1Schema.extend({
@@ -39,6 +40,7 @@ const InscricaoForm: React.FC = () => {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [studentCode, setStudentCode] = useState<string | null>(null);
+  const [enrollmentId, setEnrollmentId] = useState<string | null>(null);
   const [totalPrice, setTotalPrice] = useState(0);
 
   const methods = useForm<InscricaoFormData>({
@@ -55,7 +57,7 @@ const InscricaoForm: React.FC = () => {
     },
   });
 
-  const { handleSubmit, getValues, watch } = methods;
+  const { handleSubmit, watch } = methods;
   const watchedCategory = watch('categoria');
 
   React.useEffect(() => {
@@ -74,26 +76,58 @@ const InscricaoForm: React.FC = () => {
 
   const generateStudentCode = (): string => {
     const year = new Date().getFullYear();
-    // Mock function to simulate unique code generation
+    // Mock function to simulate unique code generation (will be replaced by DB sequence later)
     const mockNumber = Math.floor(Math.random() * 9000) + 1000;
     return `RDA-${year}-${mockNumber}`;
   };
 
   const onSubmit = async (data: InscricaoFormData) => {
-    // Step 1: Simular geração de código e armazenamento temporário
     const code = generateStudentCode();
-    setStudentCode(code);
+    const price = CATEGORY_PRICES[data.categoria!] || 0;
+    
+    try {
+      // 1. Inserir dados iniciais no Supabase
+      const { data: insertedData, error } = await supabase
+        .from('enrollments')
+        .insert({
+          student_code: code,
+          full_name: data.nome,
+          phone: data.telefone,
+          email: data.email,
+          city: data.cidade,
+          category: data.categoria,
+          experience_level: data.nivel,
+          preferred_schedule: data.horario,
+          total_price: price,
+          payment_option: data.paymentOption,
+          amount_paid: data.paymentOption === 'total' ? price : price / 2,
+          payment_status: 'pending',
+        })
+        .select('id, student_code')
+        .single();
 
-    // Armazenar dados no sessionStorage para uso na próxima etapa (Pagamento)
-    sessionStorage.setItem('rodauto_inscricao_data', JSON.stringify({
-      ...data,
-      code,
-      price: totalPrice,
-      paymentStatus: 'pending',
-    }));
+      if (error) throw error;
 
-    toast.success(`Inscrição inicial concluída! Seu código é ${code}.`);
-    handleNext(); // Move to Step 2 (Payment)
+      setStudentCode(insertedData.student_code);
+      setEnrollmentId(insertedData.id);
+
+      // 2. Armazenar dados temporários para o Step 2
+      sessionStorage.setItem('rodauto_inscricao_data', JSON.stringify({
+        id: insertedData.id,
+        code: insertedData.student_code,
+        name: data.nome,
+        price: price,
+        category: data.categoria,
+        paymentOption: data.paymentOption,
+      }));
+
+      toast.success(`Inscrição inicial concluída! Seu código é ${insertedData.student_code}.`);
+      handleNext(); // Move to Step 2 (Payment)
+
+    } catch (error) {
+      console.error('Erro ao submeter a inscrição:', error);
+      toast.error("Erro ao iniciar a inscrição. Tente novamente.");
+    }
   };
 
   const renderStep = () => {
@@ -103,6 +137,12 @@ const InscricaoForm: React.FC = () => {
       case 2:
         // Passar dados necessários para o Step 2
         const studentData = JSON.parse(sessionStorage.getItem('rodauto_inscricao_data') || '{}');
+        if (!studentData.id) {
+            // Fallback if session data is lost
+            toast.error("Dados de inscrição perdidos. Por favor, recomece.");
+            navigate('/inscricao');
+            return null;
+        }
         return (
           <Step2Pagamento
             studentData={studentData}
@@ -131,9 +171,14 @@ const InscricaoForm: React.FC = () => {
 
       <div className="bg-card p-8 rounded-lg shadow-xl border">
         <FormProvider {...methods}>
-          <form onSubmit={handleSubmit(onSubmit)}>
-            {renderStep()}
-          </form>
+          {/* Note: We only attach handleSubmit to the form in Step 1. Subsequent steps use custom handlers. */}
+          {currentStep === 1 ? (
+            <form onSubmit={handleSubmit(onSubmit)}>
+              {renderStep()}
+            </form>
+          ) : (
+            renderStep()
+          )}
         </FormProvider>
       </div>
     </div>
