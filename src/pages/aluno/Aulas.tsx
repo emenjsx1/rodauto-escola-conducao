@@ -1,64 +1,111 @@
 import React from 'react';
 import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Calendar, Clock, CheckCircle, XCircle, BookOpen } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
+import { Calendar, Clock, CheckCircle, XCircle, BookOpen, Info, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useStudentClasses, ClassData } from '@/hooks/use-student-classes';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
-const mockClasses = [
-    { id: 1, type: 'Teórica', date: '10/10/2024', time: '18:00', status: 'Concluída', topic: 'Sinais de Regulamentação' },
-    { id: 2, type: 'Teórica', date: '12/10/2024', time: '18:00', status: 'Concluída', topic: 'Regras de Prioridade' },
-    { id: 3, type: 'Prática', date: '15/10/2024', time: '10:00', status: 'Agendada', topic: 'Controle Básico do Veículo' },
-    { id: 4, type: 'Prática', date: '17/10/2024', time: '14:00', status: 'Agendada', topic: 'Manobras e Estacionamento' },
-];
+const getClassStatusDisplay = (status: ClassData['status']) => {
+    switch (status) {
+        case 'concluida':
+            return { icon: CheckCircle, color: 'text-green-600', text: 'Concluída' };
+        case 'cancelada':
+            return { icon: XCircle, color: 'text-destructive', text: 'Cancelada' };
+        case 'agendada':
+        default:
+            return { icon: Clock, color: 'text-orange-500', text: 'Agendada' };
+    }
+};
+
+const ClassItem: React.FC<{ aula: ClassData }> = ({ aula }) => {
+    const display = getClassStatusDisplay(aula.status);
+    const date = new Date(aula.class_date);
+    const formattedDate = format(date, 'dd/MM/yyyy', { locale: ptBR });
+    const formattedTime = format(date, 'HH:mm');
+
+    return (
+        <div className={cn(
+            "flex items-center justify-between p-3 border rounded-lg transition-colors",
+            aula.status === 'agendada' ? "bg-primary/5 border-primary/20" : "bg-muted/50"
+        )}>
+            <div className="flex items-center space-x-4">
+                <BookOpen className={cn("h-6 w-6", aula.class_type === 'teorica' ? 'text-blue-600' : 'text-green-600')} />
+                <div>
+                    <p className="font-semibold">
+                        {aula.class_type === 'teorica' ? 'Aula Teórica' : 'Aula Prática'} - {aula.topic}
+                    </p>
+                    <p className="text-sm text-muted-foreground flex items-center">
+                        <Calendar className="h-3 w-3 mr-1" /> {formattedDate} 
+                        <Clock className="h-3 w-3 ml-3 mr-1" /> {formattedTime}
+                    </p>
+                </div>
+            </div>
+            <span className={cn("text-sm font-medium", display.color)}>{display.text}</span>
+        </div>
+    );
+};
 
 const Aulas = () => {
+  const { classes, isLoading, error } = useStudentClasses();
+
+  const upcomingClasses = classes.filter(c => c.status === 'agendada');
+  const historyClasses = classes.filter(c => c.status !== 'agendada');
+
+  if (isLoading) {
+    return (
+        <StudentLayout title="Minhas Aulas e Agendamentos">
+            <div className="flex justify-center items-center h-40">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        </StudentLayout>
+    );
+  }
+
+  if (error) {
+    return (
+        <StudentLayout title="Minhas Aulas e Agendamentos">
+            <div className="text-center p-10 bg-card rounded-lg shadow">
+                <p className="text-lg text-destructive">Erro ao carregar aulas: {error}</p>
+            </div>
+        </StudentLayout>
+    );
+  }
+
   return (
     <StudentLayout title="Minhas Aulas e Agendamentos">
-      <div className="space-y-6">
+      <div className="space-y-8">
         <p className="text-muted-foreground">Acompanhe o seu histórico de aulas e os próximos agendamentos.</p>
 
+        {/* Próximas Aulas */}
         <Card>
             <CardHeader>
-                <CardTitle className="text-xl">Próximas Aulas</CardTitle>
+                <CardTitle className="text-xl">Próximas Aulas ({upcomingClasses.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                {mockClasses.filter(c => c.status === 'Agendada').map(aula => (
-                    <div key={aula.id} className="flex items-center justify-between p-3 border rounded-lg bg-primary/5">
-                        <div className="flex items-center space-x-4">
-                            <Calendar className="h-6 w-6 text-primary" />
-                            <div>
-                                <p className="font-semibold">{aula.type} - {aula.topic}</p>
-                                <p className="text-sm text-muted-foreground flex items-center">
-                                    {aula.date} <Clock className="h-3 w-3 ml-3 mr-1" /> {aula.time}
-                                </p>
-                            </div>
-                        </div>
-                        <span className="text-sm font-medium text-orange-500">Agendada</span>
+                {upcomingClasses.length > 0 ? (
+                    upcomingClasses.map(aula => <ClassItem key={aula.id} aula={aula} />)
+                ) : (
+                    <div className="text-muted-foreground text-center py-4 flex items-center justify-center space-x-2">
+                        <Info className="h-4 w-4" />
+                        <p>Nenhuma aula agendada no momento.</p>
                     </div>
-                ))}
-                {mockClasses.filter(c => c.status === 'Agendada').length === 0 && (
-                    <p className="text-muted-foreground text-center py-4">Nenhuma aula agendada no momento.</p>
                 )}
             </CardContent>
         </Card>
 
+        {/* Histórico de Aulas */}
         <Card>
             <CardHeader>
-                <CardTitle className="text-xl">Histórico de Aulas</CardTitle>
+                <CardTitle className="text-xl">Histórico de Aulas ({historyClasses.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                {mockClasses.filter(c => c.status === 'Concluída').map(aula => (
-                    <div key={aula.id} className="flex items-center justify-between p-3 border rounded-lg">
-                        <div className="flex items-center space-x-4">
-                            <BookOpen className="h-6 w-6 text-green-600" />
-                            <div>
-                                <p className="font-semibold">{aula.type} - {aula.topic}</p>
-                                <p className="text-sm text-muted-foreground">{aula.date} às {aula.time}</p>
-                            </div>
-                        </div>
-                        <CheckCircle className="h-5 w-5 text-green-600" />
-                    </div>
-                ))}
+                {historyClasses.length > 0 ? (
+                    historyClasses.map(aula => <ClassItem key={aula.id} aula={aula} />)
+                ) : (
+                    <p className="text-muted-foreground text-center py-4">Nenhuma aula concluída ou cancelada.</p>
+                )}
             </CardContent>
         </Card>
       </div>
