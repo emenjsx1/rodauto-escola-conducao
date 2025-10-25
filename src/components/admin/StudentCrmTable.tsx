@@ -14,10 +14,10 @@ const getStatusBadge = (status: string | null) => {
     return <Badge variant="secondary" className="bg-orange-100 text-orange-700 hover:bg-orange-100">Pendente</Badge>;
   }
   if (status === 'approved' || status === 'concluido') {
-    return <Badge className="bg-green-500 hover:bg-green-600">Aprovado</Badge>;
+    return <Badge className="bg-green-500 hover:bg-green-600">{status === 'concluido' ? 'Concluído' : 'Aprovado'}</Badge>;
   }
   if (status === 'rejected' || status === 'reprovado') {
-    return <Badge variant="destructive">Reprovado</Badge>;
+    return <Badge variant="destructive">{status === 'reprovado' ? 'Reprovado' : 'Rejeitado'}</Badge>;
   }
   if (status === 'em_curso') {
     return <Badge className="bg-blue-500 hover:bg-blue-600">Em Curso</Badge>;
