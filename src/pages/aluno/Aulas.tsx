@@ -1,7 +1,7 @@
 import React from 'react';
 import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Calendar, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { Calendar, Clock, CheckCircle, XCircle, BookOpen } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 
 const mockClasses = [

@@ -2,7 +2,8 @@ import React from 'react';
 import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { FileText, Download, Upload } from 'lucide-react';
+import { FileText, Download, Upload, Clock } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 const mockDocuments = [
     { id: 1, name: 'Contrato de Inscrição', status: 'Disponível', link: '#' },
