@@ -165,8 +165,9 @@ const InscricaoForm: React.FC = () => {
     }
   };
 
+  const studentData = JSON.parse(sessionStorage.getItem('rodauto_inscricao_data') || '{}');
+
   const renderStep = () => {
-    const studentData = JSON.parse(sessionStorage.getItem('rodauto_inscricao_data') || '{}');
     
     if (currentStep > 1 && !studentData.id) {
         // Se a sessão foi perdida após o Step 1, redireciona para o início
@@ -191,14 +192,19 @@ const InscricaoForm: React.FC = () => {
           <Step3Pagamento
             studentData={studentData}
             onBack={handleBack}
-            onComplete={() => {
-              sessionStorage.removeItem('rodauto_inscricao_data'); // Limpa dados temporários
-              handleNext(); // Move to Step 4 (Confirmation)
-            }}
+            onComplete={handleNext} // Move to Step 4 (Confirmation)
           />
         );
       case 4:
-        return <Step4Conclusao onGoHome={() => navigate('/')} />;
+        return (
+            <Step4Conclusao 
+                studentCode={studentData.code}
+                onGoHome={() => {
+                    sessionStorage.removeItem('rodauto_inscricao_data'); // Limpa dados temporários aqui
+                    navigate('/');
+                }} 
+            />
+        );
       default:
         return null;
     }

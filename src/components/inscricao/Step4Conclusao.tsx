@@ -1,37 +1,50 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, Home, Info } from 'lucide-react';
+import { CheckCircle, Home, Info, Copy } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 
 interface Step4ConclusaoProps {
+  studentCode: string;
   onGoHome: () => void;
 }
 
-const Step4Conclusao: React.FC<Step4ConclusaoProps> = ({ onGoHome }) => {
-  // Tenta recuperar o código do aluno da sessão (se existir)
-  // Nota: O código é recuperado da sessão, mas a sessão já foi limpa no Step 3. 
-  // Para garantir que o código persista, vamos usar o localStorage ou um estado global, 
-  // mas por enquanto, vamos assumir que o código foi passado ou está no URL se o fluxo fosse mais complexo.
-  // Como o código é gerado no Step 1 e o Step 3 limpa a sessão, vamos assumir que o código foi salvo antes de limpar.
-  // Para este cenário, vamos usar um mock ou instruir o usuário a usar a consulta de resultados.
+const Step4Conclusao: React.FC<Step4ConclusaoProps> = ({ studentCode, onGoHome }) => {
   
-  // Como o fluxo exige que o aluno use a página de resultados para verificar o status, 
-  // vamos focar em dar a instrução correta.
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(studentCode);
+    toast.info("Código copiado para a área de transferência!");
+  };
 
   return (
     <div className="text-center space-y-6 py-10">
       <CheckCircle size={64} className="text-green-500 mx-auto" />
       <h2 className="text-3xl font-bold text-primary">Inscrição e Pagamento Enviados!</h2>
       <p className="text-lg text-muted-foreground max-w-xl mx-auto">
-        O seu comprovante foi enviado com sucesso. A nossa equipa irá verificar a transação e enviar-lhe um email de confirmação em até 24 horas.
+        O seu comprovante foi enviado com sucesso. A sua inscrição está agora em processamento.
       </p>
       
-      <div className="p-4 bg-warning/10 border border-warning/50 rounded-lg inline-block text-left">
+      {/* Código do Estudante */}
+      <div className="p-4 bg-muted rounded-lg inline-block text-left border border-primary/50">
+        <p className="text-sm font-medium text-muted-foreground mb-1">Seu Código de Estudante:</p>
+        <div className="flex items-center justify-between space-x-4">
+            <span className="text-2xl font-mono font-bold text-primary">{studentCode}</span>
+            <Button variant="outline" size="icon" onClick={handleCopyCode} title="Copiar Código">
+                <Copy className="h-4 w-4" />
+            </Button>
+        </div>
+      </div>
+
+      {/* Próximos Passos */}
+      <div className="p-4 bg-warning/10 border border-warning/50 rounded-lg inline-block text-left max-w-xl mx-auto">
         <p className="text-xl font-semibold text-warning flex items-center mb-2">
             <Info className="h-5 w-5 mr-2" /> Próximos Passos
         </p>
         <p className="text-sm text-foreground">
-            Para verificar se o seu pagamento foi aprovado, use o seu código de estudante na <Link to="/resultados" className="text-primary font-medium hover:underline">Página de Resultados</Link>.
+            O seu pagamento está a ser processado. Para verificar se foi aprovado, copie o seu código de estudante e cole-o na <Link to="/resultados" className="text-primary font-medium hover:underline">Página de Resultados</Link>.
+        </p>
+        <p className="text-sm text-foreground mt-2">
+            Se tiver dúvidas, entre em contacto com a secretaria.
         </p>
       </div>
 
