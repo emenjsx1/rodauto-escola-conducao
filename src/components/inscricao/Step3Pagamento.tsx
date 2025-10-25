@@ -6,24 +6,24 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Upload, DollarSign, CheckCircle, FileText } from 'lucide-react';
+import { Upload, DollarSign, CheckCircle, Banknote, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { InscricaoFormData } from './InscricaoForm';
 import { supabase } from '@/integrations/supabase/client';
 
 // Mock data for payment numbers (Section 6.1)
-const PAYMENT_NUMBERS = {
-  mpesa: '84 XXX XXX',
-  emola: '86 XXX XXX',
+const PAYMENT_DETAILS = {
+  mpesa: { number: '84 XXX XXX', instructions: 'Envie o valor via M-Pesa.' },
+  emola: { number: '86 XXX XXX', instructions: 'Envie o valor via e-Mola.' },
+  bank: { number: 'Conta BCI: 1234567890', instructions: 'Faça a transferência bancária para a conta indicada.' },
 };
 
-// Schema de validação para o Step 2
-const Step2Schema = z.object({
-  paymentOption: z.enum(['total', 'parcelas']),
-  paymentMethod: z.enum(['mpesa', 'emola']),
-  transactionId: z.string().min(5, 'O ID da transação é obrigatório.'),
+// Schema de validação para o Step 3
+const Step3Schema = z.object({
+  paymentOption: z.enum(['total', 'parcelas'], { required_error: 'Selecione uma opção de pagamento.' }),
+  paymentMethod: z.enum(['mpesa', 'emola', 'bank'], { required_error: 'Selecione um método de pagamento.' }),
+  transactionId: z.string().min(5, 'O ID da transação/Comprovativo é obrigatório.'),
   paymentReceipt: z.any().refine((file) => file instanceof File, 'O comprovante de pagamento é obrigatório.'),
-  idDocument: z.any().refine((file) => file instanceof File, 'O documento de identificação é obrigatório.'),
 });
 
 interface StudentData {
@@ -32,30 +32,29 @@ interface StudentData {
   name: string;
   price: number;
   category: string;
-  paymentOption: 'total' | 'parcelas';
 }
 
-interface Step2PagamentoProps {
+interface Step3PagamentoProps {
   studentData: StudentData;
   onBack: () => void;
   onComplete: () => void;
 }
 
-const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, onComplete }) => {
+const Step3Pagamento: React.FC<Step3PagamentoProps> = ({ studentData, onBack, onComplete }) => {
   const { register, formState: { errors }, watch, setValue, trigger } = useFormContext<InscricaoFormData>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const watchedPaymentOption = watch('paymentOption') || studentData.paymentOption || 'total';
+  // Inicializa paymentOption se não estiver definido (para o caso de retorno)
+  const watchedPaymentOption = watch('paymentOption') || 'total';
   const watchedPaymentMethod = watch('paymentMethod');
   const watchedTransactionId = watch('transactionId');
   const watchedPaymentReceipt = watch('paymentReceipt');
-  const watchedIdDocument = watch('idDocument');
 
   const totalAmount = studentData.price || 0;
   const amountToPay = watchedPaymentOption === 'total' ? totalAmount : totalAmount / 2;
-  const paymentNumber = watchedPaymentMethod ? PAYMENT_NUMBERS[watchedPaymentMethod] : 'N/A';
+  const paymentInfo = watchedPaymentMethod ? PAYMENT_DETAILS[watchedPaymentMethod] : null;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, field: 'paymentReceipt' | 'idDocument') => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, field: 'paymentReceipt') => {
     const file = e.target.files?.[0];
     setValue(field, file, { shouldValidate: true });
   };
@@ -63,20 +62,17 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
   const handleSubmission = async () => {
     setIsSubmitting(true);
     
-    // Validação específica do Step 2
-    const isValid = await trigger(['paymentMethod', 'transactionId', 'paymentReceipt', 'idDocument']);
+    // Validação específica do Step 3
+    const isValid = await trigger(['paymentOption', 'paymentMethod', 'transactionId', 'paymentReceipt']);
 
     if (!isValid) {
       setIsSubmitting(false);
-      toast.error("Por favor, preencha todos os campos obrigatórios e faça o upload dos documentos.");
+      toast.error("Por favor, preencha todos os campos obrigatórios e faça o upload do comprovante.");
       return;
     }
 
     const receiptFile = watchedPaymentReceipt as File;
-    const idDocumentFile = watchedIdDocument as File;
-
     const receiptPath = `${studentData.code}/receipt_${studentData.id}_${Date.now()}.${receiptFile.name.split('.').pop()}`;
-    const idDocumentPath = `${studentData.code}/id_document_${studentData.id}_${Date.now()}.${idDocumentFile.name.split('.').pop()}`;
 
     try {
       // 1. Upload do Comprovante
@@ -88,32 +84,23 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
         });
 
       if (receiptUploadError) throw receiptUploadError;
-
-      // 2. Upload do Documento de Identificação
-      const { error: idUploadError } = await supabase.storage
-        .from('receipts') // Usando o mesmo bucket por conveniência
-        .upload(idDocumentPath, idDocumentFile, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (idUploadError) throw idUploadError;
       
-      // 3. Atualizar o registro da inscrição no banco de dados
+      // 2. Atualizar o registro da inscrição no banco de dados
       const { error: updateError } = await supabase
         .from('enrollments')
         .update({
+          payment_option: watchedPaymentOption,
+          amount_paid: amountToPay,
           payment_method: watchedPaymentMethod,
           transaction_id: watchedTransactionId,
           payment_receipt_url: receiptPath, // Store the path
-          id_document_url: idDocumentPath, // Store the ID document path
           payment_status: 'pending',
         })
         .eq('id', studentData.id);
 
       if (updateError) throw updateError;
 
-      toast.success("Documentos e comprovante enviados! O pagamento será verificado pelo administrador.");
+      toast.success("Comprovante enviado! O pagamento será verificado pelo administrador.");
       onComplete();
 
     } catch (error) {
@@ -126,17 +113,11 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
 
   return (
     <div className="space-y-8">
-      <h2 className="text-2xl font-semibold border-b pb-2">2. Pagamento e Documentação</h2>
+      <h2 className="text-2xl font-semibold border-b pb-2">3. Opções e Comprovativo de Pagamento</h2>
 
       {/* Resumo da Inscrição */}
       <Card className="bg-muted/10 border-primary/50">
-        <CardHeader>
-          <CardTitle className="text-xl flex items-center">
-            <DollarSign className="mr-2 h-5 w-5 text-primary" />
-            Resumo da Inscrição
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 text-sm">
+        <CardContent className="p-4 grid grid-cols-2 gap-4 text-sm">
           <div>
             <p className="font-medium">Aluno:</p>
             <p className="text-muted-foreground">{studentData.name}</p>
@@ -156,25 +137,40 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
         </CardContent>
       </Card>
 
-      {/* Opções de Pagamento (Read-only based on Step 1 selection) */}
+      {/* Opções de Pagamento (1x ou 2x) */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold">Opção de Pagamento Selecionada</h3>
-        <div className="p-4 rounded-md border bg-muted/50">
-            <p className="font-bold">
-                {watchedPaymentOption === 'total' ? 'Pagamento Total' : '2 Parcelas (50% agora)'}
-            </p>
-            <p className="text-sm text-muted-foreground">
-                Valor a pagar agora: <span className="font-semibold text-foreground">{amountToPay.toLocaleString('pt-MZ')} MZN</span>
-            </p>
-        </div>
+        <h3 className="text-lg font-semibold">Opção de Pagamento</h3>
+        <RadioGroup
+          value={watchedPaymentOption}
+          onValueChange={(value) => setValue('paymentOption', value as 'total' | 'parcelas', { shouldValidate: true })}
+          className="grid grid-cols-2 gap-4"
+        >
+          <Label
+            htmlFor="total"
+            className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary"
+          >
+            <RadioGroupItem value="total" id="total" className="sr-only" />
+            <span className="text-base font-bold">Pagamento Total (1x)</span>
+            <p className="text-sm text-muted-foreground mt-1">{totalAmount.toLocaleString('pt-MZ')} MZN</p>
+          </Label>
+          <Label
+            htmlFor="parcelas"
+            className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary"
+          >
+            <RadioGroupItem value="parcelas" id="parcelas" className="sr-only" />
+            <span className="text-base font-bold">Pagamento Parcelado (2x)</span>
+            <p className="text-sm text-muted-foreground mt-1">50% agora: {amountToPay.toLocaleString('pt-MZ')} MZN</p>
+          </Label>
+        </RadioGroup>
+        {errors.paymentOption && <p className="text-sm text-destructive mt-2">{errors.paymentOption.message as string}</p>}
       </div>
 
       {/* Método de Pagamento */}
       <div className="space-y-4">
         <h3 className="text-lg font-semibold">Método de Pagamento</h3>
         <RadioGroup
-          onValueChange={(value) => setValue('paymentMethod', value as 'mpesa' | 'emola', { shouldValidate: true })}
-          className="grid grid-cols-2 gap-4"
+          onValueChange={(value) => setValue('paymentMethod', value as 'mpesa' | 'emola' | 'bank', { shouldValidate: true })}
+          className="grid grid-cols-3 gap-4"
         >
           <Label
             htmlFor="mpesa"
@@ -190,51 +186,39 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
             <RadioGroupItem value="emola" id="emola" className="sr-only" />
             <span className="text-base font-bold">e-Mola</span>
           </Label>
+          <Label
+            htmlFor="bank"
+            className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary"
+          >
+            <RadioGroupItem value="bank" id="bank" className="sr-only" />
+            <span className="text-base font-bold">Transferência Bancária</span>
+          </Label>
         </RadioGroup>
         {errors.paymentMethod && <p className="text-sm text-destructive mt-2">{errors.paymentMethod.message as string}</p>}
       </div>
 
       {/* Instruções e Upload */}
-      {watchedPaymentMethod && (
+      {watchedPaymentMethod && paymentInfo && (
         <Card className="p-6 border-green-500/50 bg-green-50 dark:bg-green-950">
           <h4 className="text-xl font-bold text-green-700 dark:text-green-300 mb-4">Instruções de Pagamento</h4>
           <ol className="list-decimal list-inside space-y-2 text-sm text-foreground">
-            <li>Envie <span className="font-bold">{amountToPay.toLocaleString('pt-MZ')} MZN</span> para o número: <span className="font-bold">{paymentNumber}</span> via {watchedPaymentMethod.toUpperCase()}.</li>
-            <li>Após o pagamento, insira o ID da transação abaixo.</li>
-            <li>Faça o upload do comprovante de pagamento (JPG, PNG ou PDF).</li>
+            <li>Valor a pagar agora: <span className="font-bold">{amountToPay.toLocaleString('pt-MZ')} MZN</span>.</li>
+            <li>Detalhes: <span className="font-bold">{paymentInfo.number}</span>.</li>
+            <li>{paymentInfo.instructions}</li>
+            <li>Após o pagamento, insira o ID da transação/referência e faça o upload do comprovante.</li>
           </ol>
 
           <div className="mt-6 space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="transactionId">ID da Transação (Obrigatório)</Label>
-              <Input id="transactionId" placeholder="Ex: 1234567890" {...register('transactionId')} />
+              <Label htmlFor="transactionId">ID da Transação / Referência (Obrigatório)</Label>
+              <Input id="transactionId" placeholder="Ex: 1234567890 ou Referência Bancária" {...register('transactionId')} />
               {errors.transactionId && <p className="text-sm text-destructive">{errors.transactionId.message as string}</p>}
-            </div>
-
-            {/* Documento de Identificação Upload */}
-            <div className="space-y-2 pt-4 border-t">
-              <Label htmlFor="idDocument" className="flex items-center font-semibold">
-                <FileText className="h-4 w-4 mr-2" /> Documento de Identificação (BI/Passaporte)
-              </Label>
-              <Input 
-                id="idDocument" 
-                type="file" 
-                accept=".jpg, .jpeg, .png, .pdf"
-                onChange={(e) => handleFileChange(e, 'idDocument')}
-                className="cursor-pointer"
-              />
-              {watchedIdDocument instanceof File && (
-                <p className="text-sm text-green-600 flex items-center">
-                  <CheckCircle size={16} className="mr-1" /> Arquivo selecionado: {watchedIdDocument.name}
-                </p>
-              )}
-              {errors.idDocument && <p className="text-sm text-destructive">{errors.idDocument.message as string}</p>}
             </div>
 
             {/* Comprovante de Pagamento Upload */}
             <div className="space-y-2 pt-4 border-t">
               <Label htmlFor="paymentReceipt" className="flex items-center font-semibold">
-                <DollarSign className="h-4 w-4 mr-2" /> Comprovante de Pagamento
+                <Banknote className="h-4 w-4 mr-2" /> Comprovante de Pagamento (Foto ou PDF)
               </Label>
               <Input 
                 id="paymentReceipt" 
@@ -259,7 +243,7 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
           Voltar
         </Button>
         <Button type="button" onClick={handleSubmission} disabled={isSubmitting || !watchedPaymentMethod}>
-          {isSubmitting ? 'A Processar...' : 'Enviar Documentos e Pagamento'}
+          {isSubmitting ? 'A Processar...' : 'Enviar Comprovante e Finalizar'}
           <Upload size={18} className="ml-2" />
         </Button>
       </div>
@@ -267,4 +251,4 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
   );
 };
 
-export default Step2Pagamento;
+export default Step3Pagamento;

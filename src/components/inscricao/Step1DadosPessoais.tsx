@@ -6,17 +6,16 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
-import { Course } from '@/hooks/use-courses'; // Importar o tipo Course
+import { Course } from '@/hooks/use-courses';
 
-// Schema de validação (adaptado da documentação)
+// Schema de validação (adaptado)
 export const Step1Schema = z.object({
   nome: z.string().min(3, 'Nome completo é obrigatório.'),
-  // ALTERAÇÃO: Removendo a regex estrita para permitir qualquer formato de telefone.
   telefone: z.string().min(8, 'Telefone é obrigatório e deve ter pelo menos 8 dígitos.'),
   email: z.string().email('Email inválido.'),
   cidade: z.string().min(2, 'Cidade é obrigatória.'),
   categoria: z.enum(['A', 'B', 'C', 'D', 'E'], { required_error: 'Selecione uma categoria.' }),
-  nivel: z.enum(['iniciante', 'intermedio', 'avancado'], { required_error: 'Selecione um nível.' }),
+  // Nível de experiência removido
   horario: z.enum(['manha', 'tarde', 'noite'], { required_error: 'Selecione um horário.' }),
 });
 
@@ -31,7 +30,7 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
 
   const handleNext = async () => {
     const isValid = await trigger([
-      'nome', 'telefone', 'email', 'cidade', 'categoria', 'nivel', 'horario'
+      'nome', 'telefone', 'email', 'cidade', 'categoria', 'horario'
     ]);
     if (isValid) {
       onNext();
@@ -67,7 +66,7 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
       </div>
 
       {/* Dados do Curso */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
         <div className="space-y-2">
           <Label htmlFor="categoria">Categoria</Label>
           <Select
@@ -84,24 +83,6 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
             </SelectContent>
           </Select>
           {errors.categoria && <p className="text-sm text-destructive">{errors.categoria.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="nivel">Nível de Experiência</Label>
-          <Select
-            onValueChange={(value) => setValue('nivel', value as 'iniciante' | 'intermedio' | 'avancado', { shouldValidate: true })}
-            defaultValue={getValues('nivel')}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione o Nível" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="iniciante">Iniciante (Nunca conduzi)</SelectItem>
-              <SelectItem value="intermedio">Intermédio (Alguma prática)</SelectItem>
-              <SelectItem value="avancado">Avançado (Preciso apenas de certificação)</SelectItem>
-            </SelectContent>
-          </Select>
-          {errors.nivel && <p className="text-sm text-destructive">{errors.nivel.message}</p>}
         </div>
 
         <div className="space-y-2">

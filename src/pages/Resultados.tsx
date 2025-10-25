@@ -2,17 +2,21 @@ import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, CheckCircle, XCircle, Clock, Info, TrendingUp, FileText } from 'lucide-react';
+import { Search, CheckCircle, XCircle, Clock, Info, TrendingUp, FileText, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useNavigate } from 'react-router-dom';
 
 interface EnrollmentResult {
+  id: string; // Adicionado ID para o fluxo de retorno
   student_code: string;
   full_name: string;
   category: string;
+  total_price: number; // Adicionado para o fluxo de retorno
+  payment_option: 'total' | 'parcelas'; // Adicionado para o fluxo de retorno
   payment_status: 'pending' | 'approved' | 'rejected';
   theoretical_exam_status: 'pending' | 'approved' | 'rejected' | null;
   final_status: 'em_curso' | 'concluido' | 'reprovado' | null;
@@ -24,6 +28,7 @@ const Resultados = () => {
   const [result, setResult] = useState<EnrollmentResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,10 +44,10 @@ const Resultados = () => {
     setResult(null);
 
     try {
-      // Busca a inscrição pelo student_code, incluindo status de exames
+      // Busca a inscrição pelo student_code, incluindo status de exames e dados de pagamento
       const { data, error } = await supabase
         .from('enrollments')
-        .select('student_code, full_name, category, payment_status, theoretical_exam_status, final_status, created_at')
+        .select('id, student_code, full_name, category, total_price, payment_option, payment_status, theoretical_exam_status, final_status, created_at')
         .eq('student_code', code)
         .single();
 
@@ -66,6 +71,24 @@ const Resultados = () => {
     }
   };
 
+  const handleContinuePayment = () => {
+    if (!result) return;
+
+    // Salva os dados necessários na sessão para que o InscricaoForm possa recomeçar
+    sessionStorage.setItem('rodauto_inscricao_data', JSON.stringify({
+        id: result.id,
+        code: result.student_code,
+        name: result.full_name,
+        price: result.total_price,
+        category: result.category,
+        paymentOption: result.payment_option,
+        // Nota: O InscricaoForm precisará ser ajustado para verificar se esses dados existem e pular para o Step 2 ou 3.
+    }));
+    
+    // Redireciona para o formulário de inscrição
+    navigate('/inscricao?step=2'); 
+  };
+
   const getStatusDisplay = (status: EnrollmentResult['payment_status']) => {
     switch (status) {
       case 'approved':
@@ -87,7 +110,7 @@ const Resultados = () => {
         return {
           icon: <Clock className="h-10 w-10 text-warning" />,
           title: "Pagamento Pendente",
-          description: "Seu comprovante está em análise. Verificaremos em até 24 horas.",
+          description: "Seu comprovante está em análise ou ainda não foi enviado. Clique em 'Continuar Pagamento' se precisar enviar o comprovante.",
           badge: <Badge variant="warning">Pendente</Badge>
         };
     }
@@ -172,7 +195,17 @@ const Resultados = () => {
                     </div>
                 </div>
 
-                {/* Detalhes dos Exames (Visível apenas se o pagamento for aprovado) */}
+                {/* Botão de Continuar Pagamento (Se pendente) */}
+                {result.payment_status === 'pending' && (
+                    <div className="mt-6 pt-4 border-t">
+                        <Button onClick={handleContinuePayment} className="w-full">
+                            Continuar Inscrição / Enviar Comprovante
+                            <ArrowRight className="h-4 w-4 ml-2" />
+                        </Button>
+                    </div>
+                )}
+
+                {/* Detalhes dos Exames (Visível se o pagamento for aprovado) */}
                 {result.payment_status === 'approved' && (
                     <div className="mt-6 pt-4 border-t border-border grid grid-cols-2 gap-4 text-sm">
                         <div className="text-left">

@@ -1,24 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import ProgressBar from '@/components/ProgressBar';
 import Step1DadosPessoais, { Step1Schema } from './Step1DadosPessoais';
-import Step2Pagamento from './Step2Pagamento';
-import Step3Conclusao from './Step3Conclusao';
+import Step2Documentos, { Step2DocumentosSchema } from './Step2Documentos';
+import Step3Pagamento from './Step3Pagamento';
+import Step4Conclusao from './Step4Conclusao';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
-import { useCourses } from '@/hooks/use-courses'; // Importar o novo hook
+import { useCourses } from '@/hooks/use-courses';
 
-// Definindo o esquema completo do formulário (incluindo campos de upload)
+// Definindo o esquema completo do formulário
 const InscricaoSchema = Step1Schema.extend({
-  // Campos adicionados na Step 2
-  paymentOption: z.enum(['total', 'parcelas'], { required_error: 'Selecione uma opção de pagamento.' }).optional(),
-  paymentMethod: z.enum(['mpesa', 'emola'], { required_error: 'Selecione um método de pagamento.' }).optional(),
+  // Campos adicionados na Step 2 (Documentos)
+  idDocumentFront: z.any().optional(), // File object
+  idDocumentBack: z.any().optional(), // File object
+  
+  // Campos adicionados na Step 3 (Pagamento)
+  paymentOption: z.enum(['total', 'parcelas', ''], { required_error: 'Selecione uma opção de pagamento.' }).optional(),
+  paymentMethod: z.enum(['mpesa', 'emola', 'bank', ''], { required_error: 'Selecione um método de pagamento.' }).optional(),
   transactionId: z.string().optional(),
-  idDocument: z.any().optional(), // File object
   paymentReceipt: z.any().optional(), // File object
 });
 
@@ -26,17 +30,17 @@ export type InscricaoFormData = z.infer<typeof InscricaoSchema>;
 
 const steps = [
   { number: 1, label: 'Dados' },
-  { number: 2, label: 'Pagamento' },
-  { number: 3, label: 'Conclusão' },
+  { number: 2, label: 'Documentos' },
+  { number: 3, label: 'Pagamento' },
+  { number: 4, label: 'Conclusão' },
 ];
 
 const InscricaoForm: React.FC = () => {
   const navigate = useNavigate();
-  const { courses, isLoading: isLoadingCourses } = useCourses(); // Usar o hook
+  const location = useLocation();
+  const { courses, isLoading: isLoadingCourses } = useCourses();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmittingStep1, setIsSubmittingStep1] = useState(false);
-  const [studentCode, setStudentCode] = useState<string | null>(null);
-  const [enrollmentId, setEnrollmentId] = useState<string | null>(null);
   const [totalPrice, setTotalPrice] = useState(0);
 
   const methods = useForm<InscricaoFormData>({
@@ -47,14 +51,41 @@ const InscricaoForm: React.FC = () => {
       email: '',
       cidade: '',
       categoria: undefined,
-      nivel: undefined,
       horario: undefined,
       paymentOption: 'total', // Default to total
     },
   });
 
-  const { handleSubmit, watch } = methods;
+  const { handleSubmit, watch, reset } = methods;
   const watchedCategory = watch('categoria');
+
+  // Efeito para inicializar o formulário se houver dados na sessão (fluxo de retorno)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const initialStep = parseInt(params.get('step') || '1');
+    const sessionDataString = sessionStorage.getItem('rodauto_inscricao_data');
+    
+    if (sessionDataString) {
+        const sessionData = JSON.parse(sessionDataString);
+        
+        // Se houver dados na sessão, preenche o formulário e pula para o passo indicado (mínimo 2)
+        if (sessionData.id) {
+            // Preenche campos que podem ser necessários para o resumo (embora Step 2/3 não usem todos)
+            reset({
+                categoria: sessionData.category,
+                paymentOption: sessionData.paymentOption,
+                // Outros campos de Step 1 não são necessários para Step 2/3
+            });
+            setCurrentStep(Math.max(2, initialStep));
+            toast.info(`Continuando inscrição para o código ${sessionData.code}.`);
+            return;
+        }
+    }
+    
+    // Se não houver dados na sessão, garante que o passo inicial seja 1
+    setCurrentStep(1);
+  }, [location.search, reset]);
+
 
   React.useEffect(() => {
     if (watchedCategory && courses.length > 0) {
@@ -78,7 +109,7 @@ const InscricaoForm: React.FC = () => {
     return `RDA-${year}-${mockNumber}`;
   };
 
-  const onSubmit = async (data: InscricaoFormData) => {
+  const onSubmitStep1 = async (data: InscricaoFormData) => {
     setIsSubmittingStep1(true);
     const code = generateStudentCode();
     
@@ -102,7 +133,6 @@ const InscricaoForm: React.FC = () => {
           email: data.email,
           city: data.cidade,
           category: data.categoria,
-          experience_level: data.nivel,
           preferred_schedule: data.horario,
           total_price: price,
           payment_option: data.paymentOption,
@@ -114,10 +144,7 @@ const InscricaoForm: React.FC = () => {
 
       if (error) throw error;
 
-      setStudentCode(insertedData.student_code);
-      setEnrollmentId(insertedData.id);
-
-      // 2. Armazenar dados temporários para o Step 2
+      // 2. Armazenar dados temporários para os próximos Steps
       sessionStorage.setItem('rodauto_inscricao_data', JSON.stringify({
         id: insertedData.id,
         code: insertedData.student_code,
@@ -128,7 +155,7 @@ const InscricaoForm: React.FC = () => {
       }));
 
       toast.success(`Inscrição inicial concluída! Seu código é ${insertedData.student_code}.`);
-      handleNext(); // Move to Step 2 (Payment)
+      handleNext(); // Move to Step 2 (Documents)
 
     } catch (error) {
       console.error('Erro ao submeter a inscrição:', error);
@@ -139,30 +166,39 @@ const InscricaoForm: React.FC = () => {
   };
 
   const renderStep = () => {
+    const studentData = JSON.parse(sessionStorage.getItem('rodauto_inscricao_data') || '{}');
+    
+    if (currentStep > 1 && !studentData.id) {
+        // Se a sessão foi perdida após o Step 1, redireciona para o início
+        toast.error("Sessão de inscrição expirada. Por favor, recomece.");
+        navigate('/inscricao');
+        return null;
+    }
+
     switch (currentStep) {
       case 1:
-        return <Step1DadosPessoais onNext={handleSubmit(onSubmit)} isSubmitting={isSubmittingStep1} courses={courses} />;
+        return <Step1DadosPessoais onNext={handleSubmit(onSubmitStep1)} isSubmitting={isSubmittingStep1} courses={courses} />;
       case 2:
-        // Passar dados necessários para o Step 2
-        const studentData = JSON.parse(sessionStorage.getItem('rodauto_inscricao_data') || '{}');
-        if (!studentData.id) {
-            // Fallback if session data is lost
-            toast.error("Dados de inscrição perdidos. Por favor, recomece.");
-            navigate('/inscricao');
-            return null;
-        }
         return (
-          <Step2Pagamento
+          <Step2Documentos
+            studentData={studentData}
+            onBack={handleBack}
+            onComplete={handleNext} // Move to Step 3 (Payment)
+          />
+        );
+      case 3:
+        return (
+          <Step3Pagamento
             studentData={studentData}
             onBack={handleBack}
             onComplete={() => {
               sessionStorage.removeItem('rodauto_inscricao_data'); // Limpa dados temporários
-              handleNext(); // Move to Step 3 (Confirmation)
+              handleNext(); // Move to Step 4 (Confirmation)
             }}
           />
         );
-      case 3:
-        return <Step3Conclusao onGoHome={() => navigate('/')} />;
+      case 4:
+        return <Step4Conclusao onGoHome={() => navigate('/')} />;
       default:
         return null;
     }
@@ -181,16 +217,16 @@ const InscricaoForm: React.FC = () => {
     <div className="container mx-auto py-12 px-4 max-w-4xl">
       <h1 className="text-4xl font-bold mb-4 text-primary text-center">Sistema de Inscrição Online</h1>
       <p className="text-lg text-muted-foreground mb-10 text-center">
-        Preencha o formulário em 3 passos simples para iniciar a sua jornada na RODAUTO.
+        Preencha o formulário em 4 passos simples para iniciar a sua jornada na RODAUTO.
       </p>
 
       <ProgressBar currentStep={currentStep} steps={steps} />
 
       <div className="bg-card p-8 rounded-lg shadow-xl border">
         <FormProvider {...methods}>
-          {/* Note: We only attach handleSubmit to the form in Step 1. Subsequent steps use custom handlers. */}
+          {/* Apenas o Step 1 usa o handleSubmit do React Hook Form */}
           {currentStep === 1 ? (
-            <form onSubmit={handleSubmit(onSubmit)}>
+            <form onSubmit={handleSubmit(onSubmitStep1)}>
               {renderStep()}
             </form>
           ) : (
