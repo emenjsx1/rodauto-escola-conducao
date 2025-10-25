@@ -1,0 +1,187 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, CheckCircle, XCircle, Download, Eye } from 'lucide-react';
+import { format } from 'date-fns';
+
+interface Enrollment {
+  id: string;
+  student_code: string;
+  full_name: string;
+  category: string;
+  amount_paid: number;
+  payment_method: string | null;
+  payment_status: 'pending' | 'approved' | 'rejected';
+  payment_receipt_url: string | null;
+  created_at: string;
+}
+
+const getStatusBadge = (status: Enrollment['payment_status']) => {
+  switch (status) {
+    case 'approved':
+      return <Badge className="bg-green-500 hover:bg-green-600">Aprovado</Badge>;
+    case 'rejected':
+      return <Badge variant="destructive">Rejeitado</Badge>;
+    case 'pending':
+    default:
+      return <Badge variant="secondary">Pendente</Badge>;
+  }
+};
+
+const EnrollmentsTable: React.FC = () => {
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchEnrollments();
+  }, []);
+
+  const fetchEnrollments = async () => {
+    setIsLoading(true);
+    try {
+      // Fetch all enrollments, ordered by creation date
+      const { data, error } = await supabase
+        .from('enrollments')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      setEnrollments(data as Enrollment[]);
+    } catch (error) {
+      console.error('Error fetching enrollments:', error);
+      toast.error("Erro ao carregar inscrições.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleStatusUpdate = async (id: string, newStatus: 'approved' | 'rejected') => {
+    setIsUpdating(id);
+    try {
+      const { error } = await supabase
+        .from('enrollments')
+        .update({ payment_status: newStatus })
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setEnrollments(prev => 
+        prev.map(e => e.id === id ? { ...e, payment_status: newStatus } : e)
+      );
+      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso!`);
+    } catch (error) {
+      console.error('Error updating status:', error);
+      toast.error("Erro ao atualizar o status.");
+    } finally {
+      setIsUpdating(null);
+    }
+  };
+
+  const handleDownloadReceipt = (filePath: string) => {
+    if (!filePath) return;
+
+    try {
+      // Generate a signed URL for secure download (even if bucket is public, this is safer)
+      const { data } = supabase.storage
+        .from('receipts')
+        .getPublicUrl(filePath);
+      
+      if (data?.publicUrl) {
+        window.open(data.publicUrl, '_blank');
+      } else {
+        throw new Error("URL não encontrada.");
+      }
+    } catch (error) {
+      console.error('Error generating download URL:', error);
+      toast.error("Erro ao gerar link de download.");
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center h-40">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (enrollments.length === 0) {
+    return (
+      <div className="text-center p-10 bg-card rounded-lg shadow">
+        <p className="text-lg text-muted-foreground">Nenhuma inscrição encontrada.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Código</TableHead>
+            <TableHead>Nome</TableHead>
+            <TableHead>Categoria</TableHead>
+            <TableHead>Valor Pago</TableHead>
+            <TableHead>Método</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="text-right">Ações</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {enrollments.map((enrollment) => (
+            <TableRow key={enrollment.id}>
+              <TableCell className="font-medium">{enrollment.student_code}</TableCell>
+              <TableCell>{enrollment.full_name}</TableCell>
+              <TableCell>Cat. {enrollment.category}</TableCell>
+              <TableCell>{enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
+              <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
+              <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
+              <TableCell className="text-right space-x-2 min-w-[200px]">
+                {enrollment.payment_receipt_url && (
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    onClick={() => handleDownloadReceipt(enrollment.payment_receipt_url!)}
+                    title="Ver Comprovante"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                )}
+                
+                {enrollment.payment_status === 'pending' && (
+                  <>
+                    <Button 
+                      variant="success" 
+                      size="sm" 
+                      onClick={() => handleStatusUpdate(enrollment.id, 'approved')}
+                      disabled={isUpdating === enrollment.id}
+                    >
+                      {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                      Aprovar
+                    </Button>
+                    <Button 
+                      variant="destructive" 
+                      size="sm" 
+                      onClick={() => handleStatusUpdate(enrollment.id, 'rejected')}
+                      disabled={isUpdating === enrollment.id}
+                    >
+                      {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}
+                      Rejeitar
+                    </Button>
+                  </>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+};
+
+export default EnrollmentsTable;

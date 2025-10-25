@@ -4,7 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { BarChart3, DollarSign, Users, GraduationCap, HelpCircle, BookOpen, Eye, CheckCircle, Clock } from 'lucide-react';
+import { BarChart3, DollarSign, Users, GraduationCap, HelpCircle, BookOpen, Eye, CheckCircle, Clock, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // Placeholder data for stats
@@ -16,6 +16,7 @@ const stats = [
 ];
 
 const managementCards = [
+  { title: "Gestão de Inscrições", description: "Aprovar pagamentos e ver comprovantes", icon: FileText, link: "/admin/enrollments" }, // New Card
   { title: "Gestão Financeira", description: "Controle de pagamentos e receitas", icon: DollarSign, link: "/admin/financeiro" },
   { title: "CRM - Gestão de Alunos", description: "Sistema completo de relacionamento", icon: Users, link: "/admin/crm" },
   { title: "Gestão de Quiz", description: "Perguntas e respostas para prática", icon: HelpCircle, link: "/admin/quiz-manager" },

@@ -18,6 +18,7 @@ import Financeiro from "./pages/admin/Financeiro";
 import Crm from "./pages/admin/Crm";
 import QuizManager from "./pages/admin/QuizManager";
 import CoursesManager from "./pages/admin/CoursesManager";
+import Enrollments from "./pages/admin/Enrollments"; // New Import
 
 const queryClient = new QueryClient();
 
@@ -42,6 +43,7 @@ const App = () => (
             <Route path="/admin/crm" element={<Crm />} />
             <Route path="/admin/quiz-manager" element={<QuizManager />} />
             <Route path="/admin/courses-manager" element={<CoursesManager />} />
+            <Route path="/admin/enrollments" element={<Enrollments />} /> {/* New Route */}
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
