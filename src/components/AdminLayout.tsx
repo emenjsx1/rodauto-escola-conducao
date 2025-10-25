@@ -28,7 +28,10 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    if (!isAdminAuthenticated()) {
+    const authenticated = isAdminAuthenticated();
+    console.log('AdminLayout: Checking authentication. Status:', authenticated);
+    
+    if (!authenticated) {
       navigate('/admin', { replace: true });
       toast.error("Acesso negado. Faça login como administrador.");
     }
@@ -51,7 +54,8 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
   }
 
   if (!isAdminAuthenticated()) {
-    return null; // Redirecionamento já foi acionado no useEffect
+    // Se a verificação terminou e não está autenticado, retorna null (o redirecionamento já ocorreu)
+    return null; 
   }
 
   const NavLink: React.FC<{ href: string; label: string; icon: React.ElementType }> = ({ href, label, icon: Icon }) => (
