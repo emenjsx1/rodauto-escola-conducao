@@ -9,12 +9,13 @@ interface AuthState {
 }
 
 const getInitialAuthState = (): AuthState => {
+  // Tenta obter a sessão síncrona (pode ser nula ou incompleta)
   const session = supabase.auth.getSession();
   const user = session?.data?.session?.user;
   
   if (user) {
-    // Tentativa de extrair o student_code do JWT (se existir)
-    const studentCode = user.user_metadata?.student_code || null;
+    // Claims personalizados do JWT (como student_code) são armazenados em app_metadata
+    const studentCode = user.app_metadata?.student_code || null;
     
     return {
       studentCode: studentCode,
@@ -39,8 +40,8 @@ export function useStudentAuth() {
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
         const user = session?.user;
         if (user) {
-          // O student_code é injetado no user_metadata pela Edge Function
-          const studentCode = user.user_metadata?.student_code || null;
+          // CORREÇÃO: Claims personalizados do JWT (student_code) estão em app_metadata
+          const studentCode = user.app_metadata?.student_code || null;
           setAuthState({
             studentCode: studentCode,
             isAuthenticated: true,
@@ -61,7 +62,8 @@ export function useStudentAuth() {
     supabase.auth.getSession().then(({ data: { session } }) => {
         if (session) {
             const user = session.user;
-            const studentCode = user.user_metadata?.student_code || null;
+            // CORREÇÃO: Claims personalizados do JWT (student_code) estão em app_metadata
+            const studentCode = user.app_metadata?.student_code || null;
             setAuthState({
                 studentCode: studentCode,
                 isAuthenticated: true,
