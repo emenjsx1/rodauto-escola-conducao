@@ -18,8 +18,11 @@ serve(async (req) => {
 
   try {
     const { student_code } = await req.json();
+    const upperCaseCode = student_code ? student_code.toUpperCase() : null;
 
-    if (!student_code) {
+    console.log(`Attempting login for code: ${upperCaseCode}`);
+
+    if (!upperCaseCode) {
       return new Response(JSON.stringify({ error: 'Student code is required' }), {
         status: 400,
         headers: corsHeaders,
@@ -36,16 +39,31 @@ serve(async (req) => {
     const { data: enrollment, error: dbError } = await supabaseService
       .from('enrollments')
       .select('id, full_name, payment_status')
-      .eq('student_code', student_code.toUpperCase())
+      .eq('student_code', upperCaseCode)
       .eq('payment_status', 'approved')
       .single();
 
-    if (dbError || !enrollment) {
-      return new Response(JSON.stringify({ error: 'Invalid or unapproved student code.' }), {
-        status: 401,
-        headers: corsHeaders,
-      });
+    if (dbError) {
+        console.error('DB Error:', dbError);
+        // Se o erro for 'PGRST116' (no rows found), tratamos como falha de autenticação
+        if (dbError.code === 'PGRST116') {
+             return new Response(JSON.stringify({ error: 'Invalid or unapproved student code.' }), {
+                status: 401,
+                headers: corsHeaders,
+            });
+        }
+        throw dbError;
     }
+    
+    if (!enrollment) {
+        console.log('Enrollment not found or payment not approved.');
+        return new Response(JSON.stringify({ error: 'Invalid or unapproved student code.' }), {
+            status: 401,
+            headers: corsHeaders,
+        });
+    }
+
+    console.log(`Enrollment found for ${enrollment.full_name}. Generating token.`);
 
     if (!SUPABASE_JWT_SECRET) {
         throw new Error("JWT Secret not configured.");
@@ -60,7 +78,7 @@ serve(async (req) => {
       role: "authenticated",
       
       // Claim personalizado para RLS
-      student_code: student_code.toUpperCase(),
+      student_code: upperCaseCode,
     };
 
     const token = await sign({ alg: "HS256", typ: "JWT" }, payload, SUPABASE_JWT_SECRET);
