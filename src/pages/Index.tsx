@@ -11,7 +11,7 @@ const Index = () => {
       <section 
         className={cn(
           "relative h-[60vh] flex items-center justify-center text-center p-4 md:p-8",
-          "bg-gradient-to-br from-primary to-primary-light" // Gradiente Azul Rodauto
+          "bg-gradient-to-br from-primary to-primary-light" // Gradiente Vermelho Rodauto
         )}
       >
         {/* Imagem de Background Sutil (Simulada com classe customizada) */}
@@ -29,7 +29,8 @@ const Index = () => {
             A RODAUTO é a sua escola de condução de excelência em Moçambique.
           </p>
           <Link to="/inscricao">
-            <Button size="lg" className="bg-whatsapp hover:bg-whatsapp-hover text-white text-lg px-8 py-6 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300">
+            {/* Botão Primário (Vermelho) */}
+            <Button size="lg" className="bg-primary text-primary-foreground text-lg px-8 py-6 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary-hover">
               Fazer Inscrição
             </Button>
           </Link>
@@ -51,6 +52,7 @@ const Index = () => {
         <div className="container mx-auto">
           <h2 className="text-3xl md:text-4xl font-bold mb-6 font-heading">Pronto para começar a sua jornada?</h2>
           <Link to="/inscricao">
+            {/* Botão Secundário (Branco com texto primário) */}
             <Button size="lg" variant="secondary" className="text-lg px-8 py-6 bg-white text-primary hover:bg-gray-100">
               Fazer Inscrição Agora
             </Button>
