@@ -5,8 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { courseCategories } from '@/lib/navigation';
 import { Loader2 } from 'lucide-react';
+import { Course } from '@/hooks/use-courses'; // Importar o tipo Course
 
 // Schema de validação (adaptado da documentação)
 export const Step1Schema = z.object({
@@ -23,9 +23,10 @@ export const Step1Schema = z.object({
 interface Step1DadosPessoaisProps {
   onNext: () => void;
   isSubmitting: boolean;
+  courses: Course[]; // Receber a lista de cursos
 }
 
-const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmitting }) => {
+const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmitting, courses }) => {
   const { register, formState: { errors }, trigger, setValue, getValues } = useFormContext<z.infer<typeof Step1Schema>>();
 
   const handleNext = async () => {
@@ -77,8 +78,8 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
               <SelectValue placeholder="Selecione a Categoria" />
             </SelectTrigger>
             <SelectContent>
-              {courseCategories.map(c => (
-                <SelectItem key={c.category} value={c.category}>{c.label}</SelectItem>
+              {courses.filter(c => c.is_active).map(c => (
+                <SelectItem key={c.category} value={c.category}>{c.label} ({c.price.toLocaleString('pt-MZ')} MZN)</SelectItem>
               ))}
             </SelectContent>
           </Select>

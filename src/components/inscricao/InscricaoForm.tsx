@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
+import { useCourses } from '@/hooks/use-courses'; // Importar o novo hook
 
 // Definindo o esquema completo do formulário (incluindo campos de upload)
 const InscricaoSchema = Step1Schema.extend({
@@ -29,16 +30,9 @@ const steps = [
   { number: 3, label: 'Conclusão' },
 ];
 
-const CATEGORY_PRICES: Record<string, number> = {
-  A: 4500,
-  B: 5000,
-  C: 6500,
-  D: 7000,
-  E: 5500,
-};
-
 const InscricaoForm: React.FC = () => {
   const navigate = useNavigate();
+  const { courses, isLoading: isLoadingCourses } = useCourses(); // Usar o hook
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmittingStep1, setIsSubmittingStep1] = useState(false);
   const [studentCode, setStudentCode] = useState<string | null>(null);
@@ -63,10 +57,11 @@ const InscricaoForm: React.FC = () => {
   const watchedCategory = watch('categoria');
 
   React.useEffect(() => {
-    if (watchedCategory) {
-      setTotalPrice(CATEGORY_PRICES[watchedCategory] || 0);
+    if (watchedCategory && courses.length > 0) {
+      const selectedCourse = courses.find(c => c.category === watchedCategory);
+      setTotalPrice(selectedCourse?.price || 0);
     }
-  }, [watchedCategory]);
+  }, [watchedCategory, courses]);
 
   const handleNext = () => {
     setCurrentStep((prev) => prev + 1);
@@ -86,7 +81,15 @@ const InscricaoForm: React.FC = () => {
   const onSubmit = async (data: InscricaoFormData) => {
     setIsSubmittingStep1(true);
     const code = generateStudentCode();
-    const price = CATEGORY_PRICES[data.categoria!] || 0;
+    
+    const selectedCourse = courses.find(c => c.category === data.categoria!);
+    const price = selectedCourse?.price || 0;
+
+    if (price === 0) {
+        toast.error("Preço do curso não encontrado. Tente novamente.");
+        setIsSubmittingStep1(false);
+        return;
+    }
     
     try {
       // 1. Inserir dados iniciais no Supabase
@@ -138,7 +141,7 @@ const InscricaoForm: React.FC = () => {
   const renderStep = () => {
     switch (currentStep) {
       case 1:
-        return <Step1DadosPessoais onNext={handleSubmit(onSubmit)} isSubmitting={isSubmittingStep1} />;
+        return <Step1DadosPessoais onNext={handleSubmit(onSubmit)} isSubmitting={isSubmittingStep1} courses={courses} />;
       case 2:
         // Passar dados necessários para o Step 2
         const studentData = JSON.parse(sessionStorage.getItem('rodauto_inscricao_data') || '{}');
@@ -164,6 +167,15 @@ const InscricaoForm: React.FC = () => {
         return null;
     }
   };
+
+  if (isLoadingCourses) {
+    return (
+        <div className="container mx-auto py-12 px-4 max-w-4xl text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
+            <p className="mt-4 text-muted-foreground">Preparando formulário...</p>
+        </div>
+    );
+  }
 
   return (
     <div className="container mx-auto py-12 px-4 max-w-4xl">

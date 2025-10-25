@@ -11,11 +11,3 @@ export const portalLinks = [
   { href: "/aluno", label: "Portal do Aluno" },
   { href: "/admin", label: "Área Admin" },
 ];
-
-export const courseCategories = [
-  { category: "A", label: "Categoria A - Motociclos" },
-  { category: "B", label: "Categoria B - Ligeiros" },
-  { category: "C", label: "Categoria C - Pesados" },
-  { category: "D", label: "Categoria D - Transporte Coletivo" },
-  { category: "E", label: "Categoria E - Reboques" },
-];
