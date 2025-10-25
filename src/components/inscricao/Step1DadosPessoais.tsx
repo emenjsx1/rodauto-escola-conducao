@@ -11,7 +11,8 @@ import { Loader2 } from 'lucide-react';
 // Schema de validação (adaptado da documentação)
 export const Step1Schema = z.object({
   nome: z.string().min(3, 'Nome completo é obrigatório.'),
-  telefone: z.string().regex(/^(?:\+258)?\s?(?:84|82|86|87)\s?\d{3}\s?\d{3}$/, 'Telefone inválido. Use o formato Moçambicano (Ex: 84 XXX XXX).'),
+  // ALTERAÇÃO: Removendo a regex estrita para permitir qualquer formato de telefone.
+  telefone: z.string().min(8, 'Telefone é obrigatório e deve ter pelo menos 8 dígitos.'),
   email: z.string().email('Email inválido.'),
   cidade: z.string().min(2, 'Cidade é obrigatória.'),
   categoria: z.enum(['A', 'B', 'C', 'D', 'E'], { required_error: 'Selecione uma categoria.' }),
@@ -48,8 +49,8 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
           {errors.nome && <p className="text-sm text-destructive">{errors.nome.message}</p>}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="telefone">Telefone/WhatsApp (Ex: 84 XXX XXX)</Label>
-          <Input id="telefone" placeholder="84 XXX XXX" {...register('telefone')} />
+          <Label htmlFor="telefone">Telefone/WhatsApp</Label>
+          <Input id="telefone" placeholder="Seu número de telefone" {...register('telefone')} />
           {errors.telefone && <p className="text-sm text-destructive">{errors.telefone.message}</p>}
         </div>
         <div className="space-y-2">
