@@ -47,6 +47,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     theoreticalClassesCount,
     practicalClassesCount
 }) => {
+  // Inicializa o estado com os dados da inscrição, garantindo que as datas sejam objetos Date ou undefined
   const [formData, setFormData] = useState<Partial<EnrollmentData & { start_date: string | null }>>(enrollment);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -59,6 +60,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
   };
 
   const handleDateChange = (field: keyof EnrollmentData | 'start_date', date: Date | undefined) => {
+    // Armazena a data como ISO string ou null
     handleChange(field, date ? date.toISOString() : null);
   };
 
@@ -69,7 +71,8 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
   // Regra de 30 dias (usando 30 dias corridos como proxy para 30 dias úteis)
   const startDate = formData.start_date ? new Date(formData.start_date) : null;
   const minTheoreticalExamDate = startDate ? addDays(startDate, 30) : null;
-  const isTimeConstraintMet = !minTheoreticalExamDate || isBefore(new Date(), minTheoreticalExamDate); // Se a data mínima for no futuro, a restrição NÃO foi atendida.
+  // Verifica se a data atual é ANTES da data mínima (se for, a restrição NÃO foi atendida)
+  const isTimeConstraintMet = minTheoreticalExamDate && isBefore(new Date(), minTheoreticalExamDate); 
 
   // Regra: Não pode agendar exame teórico sem pagamento total e 40 aulas teóricas
   const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses && !isTimeConstraintMet;
@@ -82,16 +85,21 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
   const handleSubmit = async () => {
     setIsSaving(true);
     
+    // Função auxiliar para garantir que valores vazios sejam null
+    const cleanValue = (value: any) => (value === '' || value === undefined) ? null : value;
+
     // Prepara os dados para o Supabase
     const updatePayload = {
-      start_date: formData.start_date, // Incluindo start_date
-      theoretical_exam_status: formData.theoretical_exam_status,
-      theoretical_exam_date: formData.theoretical_exam_date,
-      theoretical_exam_score: formData.theoretical_exam_score ? Number(formData.theoretical_exam_score) : null,
-      practical_exam_status: formData.practical_exam_status,
-      practical_exam_date: formData.practical_exam_date,
-      practical_exam_score: formData.practical_exam_score ? Number(formData.practical_exam_score) : null,
-      final_status: formData.final_status,
+      start_date: cleanValue(formData.start_date),
+      theoretical_exam_status: cleanValue(formData.theoretical_exam_status),
+      theoretical_exam_date: cleanValue(formData.theoretical_exam_date),
+      // Garante que a pontuação seja um número ou null
+      theoretical_exam_score: cleanValue(formData.theoretical_exam_score) ? Number(formData.theoretical_exam_score) : null,
+      practical_exam_status: cleanValue(formData.practical_exam_status),
+      practical_exam_date: cleanValue(formData.practical_exam_date),
+      // Garante que a pontuação seja um número ou null
+      practical_exam_score: cleanValue(formData.practical_exam_score) ? Number(formData.practical_exam_score) : null,
+      final_status: cleanValue(formData.final_status),
     };
 
     try {
@@ -109,13 +117,14 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
       onClose();
     } catch (error) {
       console.error('Erro ao salvar status do aluno:', error);
-      toast.error("Erro ao salvar as alterações.");
+      toast.error("Erro ao salvar as alterações. Verifique o formato das datas e pontuações.");
     } finally {
       setIsSaving(false);
     }
   };
 
   const renderDateField = (field: keyof EnrollmentData | 'start_date', label: string, disabled: boolean) => {
+    // Converte a string ISO para objeto Date para o componente Calendar
     const dateValue = formData[field] ? new Date(formData[field] as string) : undefined;
     
     return (
@@ -174,7 +183,8 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
       <Input
         id={field}
         type="number"
-        value={formData[field] || ''}
+        // Garante que o valor seja uma string vazia se for null/undefined para evitar warnings do React
+        value={formData[field] !== null && formData[field] !== undefined ? formData[field] : ''}
         onChange={(e) => handleChange(field, e.target.value)}
         min={0}
         max={100}
@@ -227,13 +237,14 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
                     <Info className="h-4 w-4 mt-1 flex-shrink-0 text-warning" />
                     <p>Agendamento bloqueado: 
                         {!hasCompletedTheoreticalClasses && ' O aluno precisa de 40 aulas teóricas concluídas.'}
-                        {hasCompletedTheoreticalClasses && isTimeConstraintMet && ` O aluno deve esperar até ${minTheoreticalExamDate ? format(minTheoreticalExamDate, 'dd/MM/yyyy') : 'N/A'} (30 dias após o início).`}
+                        {hasCompletedTheoreticalClasses && isTimeConstraintMet && ` O aluno deve esperar até ${minTheoreticalExamDate ? format(minTheoreticalExamDate, 'dd/MM/yyyy', { locale: ptBR }) : 'N/A'} (30 dias após o início).`}
                     </p>
                 </div>
             )}
 
             <div className="grid grid-cols-3 gap-4">
               {renderStatusSelect('theoretical_exam_status', 'Status', EXAM_STATUS_OPTIONS, isSaving)}
+              {/* A data do exame teórico só pode ser definida se os requisitos forem atendidos */}
               {renderDateField('theoretical_exam_date', 'Data do Exame', isSaving || !canScheduleTheoreticalExam)}
               {renderScoreInput('theoretical_exam_score', 'Pontuação (0-100)', isSaving)}
             </div>
@@ -256,7 +267,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
             )}
             
             {!theoreticalExamApproved && isFullyPaid && (
-                <div className="p-3 bg-warning/10 border border-destructive/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
+                <div className="p-3 bg-destructive/10 border border-destructive/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
                     <Info className="h-4 w-4 mt-1 flex-shrink-0 text-destructive" />
                     <p>Agendamento bloqueado: O aluno precisa ser APROVADO no exame teórico primeiro.</p>
                 </div>
@@ -264,6 +275,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
 
             <div className="grid grid-cols-3 gap-4">
               {renderStatusSelect('practical_exam_status', 'Status', EXAM_STATUS_OPTIONS, isSaving)}
+              {/* A data do exame prático só pode ser definida se os requisitos forem atendidos */}
               {renderDateField('practical_exam_date', 'Data do Exame', isSaving || !canSchedulePracticalExam)}
               {renderScoreInput('practical_exam_score', 'Pontuação (0-100)', isSaving)}
             </div>
