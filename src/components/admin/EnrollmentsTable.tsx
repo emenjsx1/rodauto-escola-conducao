@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, CheckCircle, XCircle, Download, Eye, FileText } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
+import DataTableFilters from './DataTableFilters';
 
 interface Enrollment {
   id: string;
@@ -35,9 +36,13 @@ const getStatusBadge = (status: Enrollment['payment_status']) => {
 };
 
 const EnrollmentsTable: React.FC = () => {
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [allEnrollments, setAllEnrollments] = useState<Enrollment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
+  
+  // Estados de Filtro
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
 
   useEffect(() => {
     fetchEnrollments();
@@ -54,7 +59,7 @@ const EnrollmentsTable: React.FC = () => {
 
       if (error) throw error;
 
-      setEnrollments(data as Enrollment[]);
+      setAllEnrollments(data as Enrollment[]);
     } catch (error) {
       console.error('Error fetching enrollments:', error);
       toast.error("Erro ao carregar inscrições.");
@@ -62,6 +67,26 @@ const EnrollmentsTable: React.FC = () => {
       setIsLoading(false);
     }
   };
+
+  const filteredEnrollments = useMemo(() => {
+    let filtered = allEnrollments;
+    const lowerCaseSearch = searchTerm.toLowerCase();
+
+    if (lowerCaseSearch) {
+      filtered = filtered.filter(e => 
+        e.full_name.toLowerCase().includes(lowerCaseSearch) ||
+        e.student_code.toLowerCase().includes(lowerCaseSearch)
+      );
+    }
+
+    if (dateFilter) {
+      filtered = filtered.filter(e => 
+        isSameDay(new Date(e.created_at), dateFilter)
+      );
+    }
+
+    return filtered;
+  }, [allEnrollments, searchTerm, dateFilter]);
 
   const handleStatusUpdate = async (id: string, newStatus: 'approved' | 'rejected') => {
     setIsUpdating(id);
@@ -78,7 +103,8 @@ const EnrollmentsTable: React.FC = () => {
 
       if (error) throw error;
 
-      setEnrollments(prev => 
+      // Atualiza o estado local (allEnrollments)
+      setAllEnrollments(prev => 
         prev.map(e => e.id === id ? { 
           ...e, 
           payment_status: newStatus,
@@ -114,6 +140,11 @@ const EnrollmentsTable: React.FC = () => {
       toast.error(`Erro ao gerar link de download do documento.`);
     }
   };
+  
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setDateFilter(undefined);
+  };
 
   if (isLoading) {
     return (
@@ -123,7 +154,7 @@ const EnrollmentsTable: React.FC = () => {
     );
   }
 
-  if (enrollments.length === 0) {
+  if (allEnrollments.length === 0) {
     return (
       <div className="text-center p-10 bg-card rounded-lg shadow">
         <p className="text-lg text-muted-foreground">Nenhuma inscrição encontrada.</p>
@@ -132,90 +163,109 @@ const EnrollmentsTable: React.FC = () => {
   }
 
   return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Código</TableHead>
-            <TableHead>Nome</TableHead>
-            <TableHead>Categoria</TableHead>
-            <TableHead>Valor Pago</TableHead>
-            <TableHead>Método</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-center">Docs</TableHead>
-            <TableHead className="text-right">Ações</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {enrollments.map((enrollment) => (
-            <TableRow key={enrollment.id}>
-              <TableCell className="font-medium">{enrollment.student_code}</TableCell>
-              <TableCell>{enrollment.full_name}</TableCell>
-              <TableCell>Cat. {enrollment.category}</TableCell>
-              <TableCell>{enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
-              <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
-              <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
-              <TableCell className="text-center space-x-1 min-w-[120px]">
-                {enrollment.id_document_url && (
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    onClick={() => handleDownloadFile(enrollment.id_document_url!, 'id_front')}
-                    title="Ver BI (Frente)"
-                  >
-                    <FileText className="h-4 w-4" />
-                  </Button>
-                )}
-                {enrollment.id_document_back_url && (
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    onClick={() => handleDownloadFile(enrollment.id_document_back_url!, 'id_back')}
-                    title="Ver BI (Verso)"
-                  >
-                    <FileText className="h-4 w-4" />
-                  </Button>
-                )}
-                {enrollment.payment_receipt_url && (
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    onClick={() => handleDownloadFile(enrollment.payment_receipt_url!, 'receipt')}
-                    title="Ver Comprovante"
-                  >
-                    <Eye className="h-4 w-4" />
-                  </Button>
-                )}
-              </TableCell>
-              <TableCell className="text-right space-x-2 min-w-[200px]">
-                
-                {enrollment.payment_status === 'pending' && (
-                  <>
-                    <Button 
-                      className={cn("bg-success hover:bg-success/90 text-white")} 
-                      size="sm" 
-                      onClick={() => handleStatusUpdate(enrollment.id, 'approved')}
-                      disabled={isUpdating === enrollment.id}
-                    >
-                      {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
-                      Aprovar
-                    </Button>
-                    <Button 
-                      variant="destructive" 
-                      size="sm" 
-                      onClick={() => handleStatusUpdate(enrollment.id, 'rejected')}
-                      disabled={isUpdating === enrollment.id}
-                    >
-                      {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}
-                      Rejeitar
-                    </Button>
-                  </>
-                )}
-              </TableCell>
+    <div className="space-y-6">
+      <DataTableFilters
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        dateFilter={dateFilter}
+        onDateFilterChange={setDateFilter}
+        placeholder="Pesquisar por nome ou código do aluno..."
+        onClear={handleClearFilters}
+      />
+
+      <div className="overflow-x-auto border rounded-lg">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Código</TableHead>
+              <TableHead>Nome</TableHead>
+              <TableHead>Categoria</TableHead>
+              <TableHead>Valor Pago</TableHead>
+              <TableHead>Método</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-center">Docs</TableHead>
+              <TableHead className="text-right">Ações</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {filteredEnrollments.length === 0 ? (
+                <TableRow>
+                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                        Nenhuma inscrição corresponde aos filtros.
+                    </TableCell>
+                </TableRow>
+            ) : (
+                filteredEnrollments.map((enrollment) => (
+                    <TableRow key={enrollment.id}>
+                    <TableCell className="font-medium">{enrollment.student_code}</TableCell>
+                    <TableCell>{enrollment.full_name}</TableCell>
+                    <TableCell>Cat. {enrollment.category}</TableCell>
+                    <TableCell>{enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
+                    <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
+                    <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
+                    <TableCell className="text-center space-x-1 min-w-[120px]">
+                        {enrollment.id_document_url && (
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={() => handleDownloadFile(enrollment.id_document_url!, 'id_front')}
+                            title="Ver BI (Frente)"
+                        >
+                            <FileText className="h-4 w-4" />
+                        </Button>
+                        )}
+                        {enrollment.id_document_back_url && (
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={() => handleDownloadFile(enrollment.id_document_back_url!, 'id_back')}
+                            title="Ver BI (Verso)"
+                        >
+                            <FileText className="h-4 w-4" />
+                        </Button>
+                        )}
+                        {enrollment.payment_receipt_url && (
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={() => handleDownloadFile(enrollment.payment_receipt_url!, 'receipt')}
+                            title="Ver Comprovante"
+                        >
+                            <Eye className="h-4 w-4" />
+                        </Button>
+                        )}
+                    </TableCell>
+                    <TableCell className="text-right space-x-2 min-w-[200px]">
+                        
+                        {enrollment.payment_status === 'pending' && (
+                        <>
+                            <Button 
+                            className={cn("bg-success hover:bg-success/90 text-white")} 
+                            size="sm" 
+                            onClick={() => handleStatusUpdate(enrollment.id, 'approved')}
+                            disabled={isUpdating === enrollment.id}
+                            >
+                            {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                            Aprovar
+                            </Button>
+                            <Button 
+                            variant="destructive" 
+                            size="sm" 
+                            onClick={() => handleStatusUpdate(enrollment.id, 'rejected')}
+                            disabled={isUpdating === enrollment.id}
+                            >
+                            {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}
+                            Rejeitar
+                            </Button>
+                        </>
+                        )}
+                    </TableCell>
+                    </TableRow>
+                ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 };

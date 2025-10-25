@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Download, DollarSign, Users, CheckCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { format } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
+import DataTableFilters from './DataTableFilters';
 
 interface FinancialRecord {
   id: string;
@@ -76,8 +77,12 @@ const exportToCsv = (data: FinancialRecord[]) => {
 
 
 const FinancialTable: React.FC = () => {
-  const [records, setRecords] = useState<FinancialRecord[]>([]);
+  const [allRecords, setAllRecords] = useState<FinancialRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Estados de Filtro
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
 
   useEffect(() => {
     fetchFinancialRecords();
@@ -97,7 +102,7 @@ const FinancialTable: React.FC = () => {
 
       if (error) throw error;
 
-      setRecords(data as FinancialRecord[]);
+      setAllRecords(data as FinancialRecord[]);
     } catch (error) {
       console.error('Error fetching financial records:', error);
       toast.error("Erro ao carregar registros financeiros.");
@@ -106,12 +111,32 @@ const FinancialTable: React.FC = () => {
     }
   };
 
+  const filteredRecords = useMemo(() => {
+    let filtered = allRecords;
+    const lowerCaseSearch = searchTerm.toLowerCase();
+
+    if (lowerCaseSearch) {
+      filtered = filtered.filter(r => 
+        r.full_name.toLowerCase().includes(lowerCaseSearch) ||
+        r.student_code.toLowerCase().includes(lowerCaseSearch)
+      );
+    }
+
+    if (dateFilter) {
+      filtered = filtered.filter(r => 
+        isSameDay(new Date(r.created_at), dateFilter)
+      );
+    }
+
+    return filtered;
+  }, [allRecords, searchTerm, dateFilter]);
+
   const { totalRevenue, approvedRevenue, pendingRevenue } = useMemo(() => {
-    const approved = records
+    const approved = filteredRecords
       .filter(r => r.payment_status === 'approved')
       .reduce((sum, r) => sum + r.amount_paid, 0);
     
-    const pending = records
+    const pending = filteredRecords
       .filter(r => r.payment_status === 'pending')
       .reduce((sum, r) => sum + r.amount_paid, 0);
 
@@ -120,7 +145,12 @@ const FinancialTable: React.FC = () => {
       approvedRevenue: approved,
       pendingRevenue: pending,
     };
-  }, [records]);
+  }, [filteredRecords]); // Baseado nos registros filtrados
+
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setDateFilter(undefined);
+  };
 
   if (isLoading) {
     return (
@@ -136,12 +166,12 @@ const FinancialTable: React.FC = () => {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Receita Total (Aprovada + Pendente)</CardTitle>
+            <CardTitle className="text-sm font-medium">Receita Total (Filtros Aplicados)</CardTitle>
             <DollarSign className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-primary">{totalRevenue.toLocaleString('pt-MZ')} MZN</div>
-            <p className="text-xs text-muted-foreground">Soma de todos os valores pagos/pendentes.</p>
+            <p className="text-xs text-muted-foreground">Soma de todos os valores pagos/pendentes nos filtros atuais.</p>
           </CardContent>
         </Card>
         <Card>
@@ -166,10 +196,18 @@ const FinancialTable: React.FC = () => {
         </Card>
       </div>
 
-      {/* Tabela e Exportação */}
-      <div className="flex justify-end">
-        <Button onClick={() => exportToCsv(records)} disabled={records.length === 0}>
-          <Download className="h-4 w-4 mr-2" /> Exportar CSV
+      {/* Filtros e Exportação */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <DataTableFilters
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            dateFilter={dateFilter}
+            onDateFilterChange={setDateFilter}
+            placeholder="Pesquisar por nome ou código..."
+            onClear={handleClearFilters}
+        />
+        <Button onClick={() => exportToCsv(filteredRecords)} disabled={filteredRecords.length === 0} className="w-full md:w-auto">
+          <Download className="h-4 w-4 mr-2" /> Exportar CSV ({filteredRecords.length})
         </Button>
       </div>
 
@@ -188,14 +226,14 @@ const FinancialTable: React.FC = () => {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {records.length === 0 ? (
+            {filteredRecords.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                  Nenhum registro financeiro encontrado.
+                  Nenhum registro financeiro corresponde aos filtros.
                 </TableCell>
               </TableRow>
             ) : (
-              records.map((r) => (
+              filteredRecords.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.student_code}</TableCell>
                   <TableCell>{r.full_name}</TableCell>
