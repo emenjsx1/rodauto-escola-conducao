@@ -1,19 +1,69 @@
-// Update this page (the content is just a fallback if you fail to update the page)
-
-import { MadeWithDyad } from "@/components/made-with-dyad";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from "react-router-dom";
+import { Users, BookOpen, Shield, CheckCircle } from "lucide-react";
 
 const Index = () => {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
-        <p className="text-xl text-gray-600">
-          Start building your amazing project here!
-        </p>
-      </div>
-      <MadeWithDyad />
+    <div className="w-full">
+      {/* 1. Hero Section */}
+      <section 
+        className="relative h-[60vh] flex items-center justify-center text-center bg-cover bg-center"
+        style={{ backgroundImage: "url('/placeholder.svg')" }} // Using placeholder image
+      >
+        <div className="absolute inset-0 bg-black/60" aria-hidden="true"></div>
+        <div className="relative z-10 p-4 md:p-8 max-w-4xl text-white">
+          <h1 className="text-4xl md:text-6xl font-extrabold mb-4 leading-tight">
+            Forma condutores responsáveis e seguros
+          </h1>
+          <p className="text-lg md:text-xl mb-8">
+            A RODAUTO é a sua escola de condução de excelência em Moçambique.
+          </p>
+          <Link to="/inscricao">
+            <Button size="lg" className="bg-green-500 hover:bg-green-600 text-white text-lg px-8 py-6">
+              Fazer Inscrição
+            </Button>
+          </Link>
+        </div>
+      </section>
+
+      {/* 2. Features Section */}
+      <section className="container mx-auto py-16">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+          <FeatureCard icon={Users} title="Instrutores Certificados" description="Equipe altamente qualificada e experiente." />
+          <FeatureCard icon={BookOpen} title="Aulas Completas" description="Teóricas e práticas para todas as categorias." />
+          <FeatureCard icon={Shield} title="Licença Oficial DTM" description="Garantia de ensino reconhecido e legalizado." />
+          <FeatureCard icon={CheckCircle} title="Alta Taxa de Aprovação" description="Preparamos você para o sucesso no exame." />
+        </div>
+      </section>
+
+      {/* 5. CTA Section */}
+      <section className="bg-primary text-primary-foreground py-16 text-center">
+        <div className="container mx-auto">
+          <h2 className="text-3xl md:text-4xl font-bold mb-6">Pronto para começar a sua jornada?</h2>
+          <Link to="/inscricao">
+            <Button size="lg" variant="secondary" className="text-lg px-8 py-6">
+              Fazer Inscrição Agora
+            </Button>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 };
+
+const FeatureCard: React.FC<{ icon: React.ElementType, title: string, description: string }> = ({ icon: Icon, title, description }) => (
+  <Card className="text-center p-6 shadow-lg hover:shadow-xl transition-shadow duration-300">
+    <CardHeader className="flex flex-col items-center p-0 mb-4">
+      <div className="p-3 rounded-full bg-primary/10 text-primary mb-3">
+        <Icon size={32} />
+      </div>
+      <CardTitle className="text-xl font-semibold">{title}</CardTitle>
+    </CardHeader>
+    <CardContent className="p-0">
+      <p className="text-sm text-muted-foreground">{description}</p>
+    </CardContent>
+  </Card>
+);
 
 export default Index;
