@@ -1,8 +1,6 @@
 import React from "react";
 import Header from "./Header";
 import Footer from "./Footer";
-import WhatsAppFloat from "./WhatsAppFloat";
-import AIChat from "./AIChat";
 import { MadeWithDyad } from "./made-with-dyad";
 
 interface LayoutProps {
@@ -19,8 +17,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <Footer />
       
       {/* Floating Components */}
-      <AIChat />
-      <WhatsAppFloat className="bottom-24 right-6 lg:bottom-6 lg:right-24" /> {/* Adjusted position to avoid overlap with AIChat button */}
       <MadeWithDyad />
     </div>
   );
