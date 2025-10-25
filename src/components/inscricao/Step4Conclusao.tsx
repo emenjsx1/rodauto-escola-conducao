@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, Home, Info, Copy } from 'lucide-react';
+import { CheckCircle, Home, Info, Copy, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -12,8 +12,24 @@ interface Step4ConclusaoProps {
 const Step4Conclusao: React.FC<Step4ConclusaoProps> = ({ studentCode, onGoHome }) => {
   
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(studentCode);
-    toast.info("Código copiado para a área de transferência!");
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(studentCode);
+        toast.info("Código copiado para a área de transferência!");
+    } else {
+        // Fallback para ambientes não seguros (embora o ambiente Dyad seja seguro)
+        const textArea = document.createElement("textarea");
+        textArea.value = studentCode;
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+            document.execCommand('copy');
+            toast.info("Código copiado para a área de transferência!");
+        } catch (err) {
+            toast.error("Falha ao copiar o código.");
+        }
+        document.body.removeChild(textArea);
+    }
   };
 
   return (

@@ -56,50 +56,34 @@ const StudentCrmTable: React.FC = () => {
   const fetchStudents = async () => {
     setIsLoading(true);
     try {
-      // 1. Buscar todas as inscrições com dados de pagamento e exames
+      // 1. Buscar todas as inscrições com dados de pagamento e exames, e as aulas relacionadas
       const { data: enrollmentsData, error: enrollmentsError } = await supabase
         .from('enrollments')
         .select(`
             id, student_code, full_name, category, payment_status, created_at,
             theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
             practical_exam_status, practical_exam_date, practical_exam_score,
-            final_status, total_price, amount_paid, payment_option, start_date
+            final_status, total_price, amount_paid, payment_option, start_date,
+            classes(class_type, status)
         `)
         .order('created_at', { ascending: false });
 
       if (enrollmentsError) throw enrollmentsError;
 
-      const enrollmentIds = enrollmentsData.map(e => e.id);
+      // 2. Processar a contagem de aulas no cliente
+      const combinedData: CrmEnrollmentData[] = enrollmentsData.map((e: any) => {
+        const theoreticalClasses = e.classes.filter((c: any) => c.class_type === 'teorica' && c.status === 'concluida').length;
+        const practicalClasses = e.classes.filter((c: any) => c.class_type === 'pratica' && c.status === 'concluida').length;
+        
+        // Remove a propriedade 'classes' antes de retornar o objeto principal
+        const { classes, ...enrollmentDetails } = e;
 
-      // 2. Buscar contagem de aulas concluídas para todas as inscrições
-      const { data: classesData, error: classesError } = await supabase
-        .from('classes')
-        .select('enrollment_id, class_type, status');
-
-      if (classesError) throw classesError;
-
-      const classCounts = classesData.reduce((acc, c) => {
-        if (c.status === 'concluida') {
-            const key = c.enrollment_id;
-            if (!acc[key]) {
-                acc[key] = { theoretical: 0, practical: 0 };
-            }
-            if (c.class_type === 'teorica') {
-                acc[key].theoretical += 1;
-            } else if (c.class_type === 'pratica') {
-                acc[key].practical += 1;
-            }
-        }
-        return acc;
-      }, {} as Record<string, { theoretical: number, practical: number }>);
-
-
-      // 3. Combinar dados
-      const combinedData: CrmEnrollmentData[] = enrollmentsData.map(e => ({
-        ...e,
-        theoretical_classes_count: classCounts[e.id]?.theoretical || 0,
-        practical_classes_count: classCounts[e.id]?.practical || 0,
-      })) as CrmEnrollmentData[];
+        return {
+            ...enrollmentDetails,
+            theoretical_classes_count: theoreticalClasses,
+            practical_classes_count: practicalClasses,
+        } as CrmEnrollmentData;
+      });
 
       setAllStudents(combinedData);
     } catch (error) {
@@ -138,9 +122,21 @@ const StudentCrmTable: React.FC = () => {
   const handleUpdate = (updatedEnrollment: EnrollmentData) => {
     // O hook useStudentEnrollment não tem todos os campos, então precisamos garantir que o tipo seja CrmEnrollmentData
     setAllStudents(prev => 
-      prev.map(s => s.id === updatedEnrollment.id ? { ...s, ...updatedEnrollment } as CrmEnrollmentData : s)
+      prev.map(s => s.id === updatedEnrollment.id ? { 
+        ...s, 
+        ...updatedEnrollment,
+        // Mantemos as contagens de aulas, pois elas não são atualizadas pelo modal de status
+        theoretical_classes_count: s.theoretical_classes_count,
+        practical_classes_count: s.practical_classes_count,
+      } as CrmEnrollmentData : s)
     );
-    setSelectedStudent(prev => prev ? { ...prev, ...updatedEnrollment } as CrmEnrollmentData : null);
+    setSelectedStudent(prev => prev ? { 
+        ...prev, 
+        ...updatedEnrollment,
+        // Mantemos as contagens de aulas
+        theoretical_classes_count: prev.theoretical_classes_count,
+        practical_classes_count: prev.practical_classes_count,
+    } as CrmEnrollmentData : null);
   };
   
   const handleClearFilters = () => {
@@ -189,7 +185,7 @@ const StudentCrmTable: React.FC = () => {
               <TableHead>Teórico</TableHead>
               <TableHead>Prático</TableHead>
               <TableHead>Status Final</TableHead>
-              <TableHead>Data Início</TableHead> {/* Nova Coluna */}
+              <TableHead>Data Início</TableHead>
               <TableHead className="w-[100px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
