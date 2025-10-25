@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, CheckCircle, XCircle, Download, Eye } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle, Download, Eye, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +17,7 @@ interface Enrollment {
   payment_method: string | null;
   payment_status: 'pending' | 'approved' | 'rejected';
   payment_receipt_url: string | null;
+  id_document_url: string | null; // Novo campo
   created_at: string;
 }
 
@@ -93,7 +94,7 @@ const EnrollmentsTable: React.FC = () => {
     }
   };
 
-  const handleDownloadReceipt = (filePath: string) => {
+  const handleDownloadFile = (filePath: string, type: 'receipt' | 'id') => {
     if (!filePath) return;
 
     try {
@@ -108,8 +109,8 @@ const EnrollmentsTable: React.FC = () => {
         throw new Error("URL não encontrada.");
       }
     } catch (error) {
-      console.error('Error generating download URL:', error);
-      toast.error("Erro ao gerar link de download.");
+      console.error(`Error generating download URL for ${type}:`, error);
+      toast.error(`Erro ao gerar link de download do ${type === 'receipt' ? 'comprovante' : 'documento'}.`);
     }
   };
 
@@ -140,6 +141,7 @@ const EnrollmentsTable: React.FC = () => {
             <TableHead>Valor Pago</TableHead>
             <TableHead>Método</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead className="text-center">Docs</TableHead>
             <TableHead className="text-right">Ações</TableHead>
           </TableRow>
         </TableHeader>
@@ -152,17 +154,29 @@ const EnrollmentsTable: React.FC = () => {
               <TableCell>{enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
               <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
               <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
-              <TableCell className="text-right space-x-2 min-w-[200px]">
+              <TableCell className="text-center space-x-1">
+                {enrollment.id_document_url && (
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    onClick={() => handleDownloadFile(enrollment.id_document_url!, 'id')}
+                    title="Ver Documento de ID"
+                  >
+                    <FileText className="h-4 w-4" />
+                  </Button>
+                )}
                 {enrollment.payment_receipt_url && (
                   <Button 
                     variant="outline" 
                     size="icon" 
-                    onClick={() => handleDownloadReceipt(enrollment.payment_receipt_url!)}
+                    onClick={() => handleDownloadFile(enrollment.payment_receipt_url!, 'receipt')}
                     title="Ver Comprovante"
                   >
                     <Eye className="h-4 w-4" />
                   </Button>
                 )}
+              </TableCell>
+              <TableCell className="text-right space-x-2 min-w-[200px]">
                 
                 {enrollment.payment_status === 'pending' && (
                   <>

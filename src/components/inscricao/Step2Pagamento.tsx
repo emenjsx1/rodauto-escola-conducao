@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Upload, DollarSign, CheckCircle } from 'lucide-react';
+import { Upload, DollarSign, CheckCircle, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { InscricaoFormData } from './InscricaoForm';
 import { supabase } from '@/integrations/supabase/client';
@@ -23,6 +23,7 @@ const Step2Schema = z.object({
   paymentMethod: z.enum(['mpesa', 'emola']),
   transactionId: z.string().min(5, 'O ID da transação é obrigatório.'),
   paymentReceipt: z.any().refine((file) => file instanceof File, 'O comprovante de pagamento é obrigatório.'),
+  idDocument: z.any().refine((file) => file instanceof File, 'O documento de identificação é obrigatório.'),
 });
 
 interface StudentData {
@@ -48,45 +49,55 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
   const watchedPaymentMethod = watch('paymentMethod');
   const watchedTransactionId = watch('transactionId');
   const watchedPaymentReceipt = watch('paymentReceipt');
+  const watchedIdDocument = watch('idDocument');
 
   const totalAmount = studentData.price || 0;
   const amountToPay = watchedPaymentOption === 'total' ? totalAmount : totalAmount / 2;
   const paymentNumber = watchedPaymentMethod ? PAYMENT_NUMBERS[watchedPaymentMethod] : 'N/A';
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, field: 'paymentReceipt' | 'idDocument') => {
     const file = e.target.files?.[0];
-    setValue('paymentReceipt', file, { shouldValidate: true });
+    setValue(field, file, { shouldValidate: true });
   };
 
   const handleSubmission = async () => {
     setIsSubmitting(true);
     
     // Validação específica do Step 2
-    const isValid = await trigger(['paymentMethod', 'transactionId', 'paymentReceipt']);
+    const isValid = await trigger(['paymentMethod', 'transactionId', 'paymentReceipt', 'idDocument']);
 
     if (!isValid) {
       setIsSubmitting(false);
-      toast.error("Por favor, preencha todos os campos obrigatórios e faça o upload do comprovante.");
+      toast.error("Por favor, preencha todos os campos obrigatórios e faça o upload dos documentos.");
       return;
     }
 
     const receiptFile = watchedPaymentReceipt as File;
-    const fileExtension = receiptFile.name.split('.').pop();
-    const filePath = `${studentData.code}/${studentData.id}_receipt_${Date.now()}.${fileExtension}`;
+    const idDocumentFile = watchedIdDocument as File;
+
+    const receiptPath = `${studentData.code}/receipt_${studentData.id}_${Date.now()}.${receiptFile.name.split('.').pop()}`;
+    const idDocumentPath = `${studentData.code}/id_document_${studentData.id}_${Date.now()}.${idDocumentFile.name.split('.').pop()}`;
 
     try {
-      // 1. Upload do Comprovante para o Supabase Storage (Bucket 'receipts')
-      const { error: uploadError } = await supabase.storage
+      // 1. Upload do Comprovante
+      const { error: receiptUploadError } = await supabase.storage
         .from('receipts')
-        .upload(filePath, receiptFile, {
+        .upload(receiptPath, receiptFile, {
           cacheControl: '3600',
           upsert: false,
         });
 
-      if (uploadError) throw uploadError;
+      if (receiptUploadError) throw receiptUploadError;
 
-      // 2. Obter a URL pública do arquivo (se necessário, mas vamos armazenar o path por segurança)
-      // Para simplificar, vamos armazenar o path e gerar a URL no backend/admin.
+      // 2. Upload do Documento de Identificação
+      const { error: idUploadError } = await supabase.storage
+        .from('receipts') // Usando o mesmo bucket por conveniência
+        .upload(idDocumentPath, idDocumentFile, {
+          cacheControl: '3600',
+          upsert: false,
+        });
+
+      if (idUploadError) throw idUploadError;
       
       // 3. Atualizar o registro da inscrição no banco de dados
       const { error: updateError } = await supabase
@@ -94,18 +105,19 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
         .update({
           payment_method: watchedPaymentMethod,
           transaction_id: watchedTransactionId,
-          payment_receipt_url: filePath, // Store the path
+          payment_receipt_url: receiptPath, // Store the path
+          id_document_url: idDocumentPath, // Store the ID document path
           payment_status: 'pending',
         })
         .eq('id', studentData.id);
 
       if (updateError) throw updateError;
 
-      toast.success("Comprovante enviado! O pagamento será verificado pelo administrador.");
+      toast.success("Documentos e comprovante enviados! O pagamento será verificado pelo administrador.");
       onComplete();
 
     } catch (error) {
-      console.error('Erro ao processar o pagamento:', error);
+      console.error('Erro ao processar o pagamento/upload:', error);
       toast.error("Erro ao processar o pagamento. Tente novamente.");
     } finally {
       setIsSubmitting(false);
@@ -114,7 +126,7 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
 
   return (
     <div className="space-y-8">
-      <h2 className="text-2xl font-semibold border-b pb-2">2. Pagamento e Comprovativo</h2>
+      <h2 className="text-2xl font-semibold border-b pb-2">2. Pagamento e Documentação</h2>
 
       {/* Resumo da Inscrição */}
       <Card className="bg-muted/10 border-primary/50">
@@ -199,13 +211,36 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
               {errors.transactionId && <p className="text-sm text-destructive">{errors.transactionId.message as string}</p>}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="paymentReceipt">Comprovante de Pagamento (Obrigatório)</Label>
+            {/* Documento de Identificação Upload */}
+            <div className="space-y-2 pt-4 border-t">
+              <Label htmlFor="idDocument" className="flex items-center font-semibold">
+                <FileText className="h-4 w-4 mr-2" /> Documento de Identificação (BI/Passaporte)
+              </Label>
+              <Input 
+                id="idDocument" 
+                type="file" 
+                accept=".jpg, .jpeg, .png, .pdf"
+                onChange={(e) => handleFileChange(e, 'idDocument')}
+                className="cursor-pointer"
+              />
+              {watchedIdDocument instanceof File && (
+                <p className="text-sm text-green-600 flex items-center">
+                  <CheckCircle size={16} className="mr-1" /> Arquivo selecionado: {watchedIdDocument.name}
+                </p>
+              )}
+              {errors.idDocument && <p className="text-sm text-destructive">{errors.idDocument.message as string}</p>}
+            </div>
+
+            {/* Comprovante de Pagamento Upload */}
+            <div className="space-y-2 pt-4 border-t">
+              <Label htmlFor="paymentReceipt" className="flex items-center font-semibold">
+                <DollarSign className="h-4 w-4 mr-2" /> Comprovante de Pagamento
+              </Label>
               <Input 
                 id="paymentReceipt" 
                 type="file" 
                 accept=".jpg, .jpeg, .png, .pdf"
-                onChange={handleFileChange}
+                onChange={(e) => handleFileChange(e, 'paymentReceipt')}
                 className="cursor-pointer"
               />
               {watchedPaymentReceipt instanceof File && (
@@ -224,7 +259,7 @@ const Step2Pagamento: React.FC<Step2PagamentoProps> = ({ studentData, onBack, on
           Voltar
         </Button>
         <Button type="button" onClick={handleSubmission} disabled={isSubmitting || !watchedPaymentMethod}>
-          {isSubmitting ? 'A Processar...' : 'Enviar para Aprovação'}
+          {isSubmitting ? 'A Processar...' : 'Enviar Documentos e Pagamento'}
           <Upload size={18} className="ml-2" />
         </Button>
       </div>
