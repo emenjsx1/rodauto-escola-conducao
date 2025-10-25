@@ -41,7 +41,7 @@ const AIChat: React.FC = () => {
       <button
         onClick={() => setIsOpen(true)}
         className={cn(
-          "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform duration-300 hover:scale-105",
+          "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-whatsapp text-white shadow-medium transition-transform duration-300 hover:scale-105",
           isOpen && "hidden" // Hide button when dialog is open
         )}
         aria-label="Abrir Chat AI"
@@ -52,10 +52,10 @@ const AIChat: React.FC = () => {
       {/* Chat Dialog */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="fixed bottom-6 right-6 h-[500px] w-[384px] translate-x-0 translate-y-0 rounded-lg p-0 sm:max-w-[384px]">
-          <DialogHeader className="bg-primary p-4 text-primary-foreground rounded-t-lg">
-            <DialogTitle className="flex justify-between items-center">
+          <DialogHeader className="bg-primary p-4 text-primary-foreground rounded-t-[10px]">
+            <DialogTitle className="flex justify-between items-center font-heading">
               Assistente Rodauto
-              <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="text-primary-foreground hover:bg-primary/80">
+              <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="text-primary-foreground hover:bg-primary-hover">
                 <X size={20} />
               </Button>
             </DialogTitle>

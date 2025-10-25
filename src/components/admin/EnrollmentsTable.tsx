@@ -24,12 +24,12 @@ interface Enrollment {
 const getStatusBadge = (status: Enrollment['payment_status']) => {
   switch (status) {
     case 'approved':
-      return <Badge className="bg-green-500 hover:bg-green-600">Aprovado</Badge>;
+      return <Badge variant="success">Aprovado</Badge>;
     case 'rejected':
       return <Badge variant="destructive">Rejeitado</Badge>;
     case 'pending':
     default:
-      return <Badge variant="secondary">Pendente</Badge>;
+      return <Badge variant="warning">Pendente</Badge>;
   }
 };
 
@@ -181,7 +181,7 @@ const EnrollmentsTable: React.FC = () => {
                 {enrollment.payment_status === 'pending' && (
                   <>
                     <Button 
-                      className={cn("bg-green-600 hover:bg-green-700 text-white")} 
+                      className={cn("bg-success hover:bg-success/90 text-white")} 
                       size="sm" 
                       onClick={() => handleStatusUpdate(enrollment.id, 'approved')}
                       disabled={isUpdating === enrollment.id}

@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Download, DollarSign, Users } from 'lucide-react';
+import { Loader2, Download, DollarSign, Users, CheckCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
@@ -24,12 +24,12 @@ interface FinancialRecord {
 const getStatusBadge = (status: FinancialRecord['payment_status']) => {
   switch (status) {
     case 'approved':
-      return <Badge className="bg-green-500 hover:bg-green-600">Aprovado</Badge>;
+      return <Badge variant="success">Aprovado</Badge>;
     case 'rejected':
       return <Badge variant="destructive">Rejeitado</Badge>;
     case 'pending':
     default:
-      return <Badge variant="secondary">Pendente</Badge>;
+      return <Badge variant="warning">Pendente</Badge>;
   }
 };
 
@@ -147,20 +147,20 @@ const FinancialTable: React.FC = () => {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Receita Aprovada</CardTitle>
-            <CheckCircle className="h-4 w-4 text-green-600" />
+            <CheckCircle className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{approvedRevenue.toLocaleString('pt-MZ')} MZN</div>
+            <div className="text-2xl font-bold text-success">{approvedRevenue.toLocaleString('pt-MZ')} MZN</div>
             <p className="text-xs text-muted-foreground">Pagamentos confirmados.</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Receita Pendente</CardTitle>
-            <Users className="h-4 w-4 text-orange-500" />
+            <Users className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-500">{pendingRevenue.toLocaleString('pt-MZ')} MZN</div>
+            <div className="text-2xl font-bold text-warning">{pendingRevenue.toLocaleString('pt-MZ')} MZN</div>
             <p className="text-xs text-muted-foreground">Pagamentos aguardando aprovação.</p>
           </CardContent>
         </Card>
@@ -201,7 +201,7 @@ const FinancialTable: React.FC = () => {
                   <TableCell>{r.full_name}</TableCell>
                   <TableCell>Cat. {r.category}</TableCell>
                   <TableCell>{r.total_price.toLocaleString('pt-MZ')} MZN</TableCell>
-                  <TableCell className="font-semibold text-green-700">{r.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
+                  <TableCell className="font-semibold text-success">{r.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
                   <TableCell>{r.payment_method?.toUpperCase() || 'N/A'}</TableCell>
                   <TableCell>{getStatusBadge(r.payment_status)}</TableCell>
                   <TableCell className="text-sm">{format(new Date(r.created_at), 'dd/MM/yyyy')}</TableCell>

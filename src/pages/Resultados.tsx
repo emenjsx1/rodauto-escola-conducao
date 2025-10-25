@@ -36,10 +36,6 @@ const Resultados = () => {
 
     try {
       // Busca a inscrição pelo student_code
-      // Nota: A política RLS atual só permite SELECT para usuários autenticados.
-      // Para que esta consulta pública funcione, precisamos de uma política RLS específica.
-      // Vou assumir que a política RLS será ajustada para permitir a busca por código.
-      
       const { data, error } = await supabase
         .from('enrollments')
         .select('student_code, full_name, category, payment_status, created_at')
@@ -70,10 +66,10 @@ const Resultados = () => {
     switch (status) {
       case 'approved':
         return {
-          icon: <CheckCircle className="h-10 w-10 text-green-500" />,
+          icon: <CheckCircle className="h-10 w-10 text-success" />,
           title: "Pagamento Aprovado",
           description: "Sua inscrição está confirmada. Entraremos em contato em breve para agendar suas aulas.",
-          badge: <Badge className="bg-green-500 hover:bg-green-600">Aprovado</Badge>
+          badge: <Badge variant="success">Aprovado</Badge>
         };
       case 'rejected':
         return {
@@ -85,30 +81,30 @@ const Resultados = () => {
       case 'pending':
       default:
         return {
-          icon: <Clock className="h-10 w-10 text-orange-500" />,
+          icon: <Clock className="h-10 w-10 text-warning" />,
           title: "Pagamento Pendente",
           description: "Seu comprovante está em análise. Verificaremos em até 24 horas.",
-          badge: <Badge variant="secondary">Pendente</Badge>
+          badge: <Badge variant="warning">Pendente</Badge>
         };
     }
   };
 
   return (
     <div className="container mx-auto py-12 px-4 max-w-2xl">
-      <h1 className="text-4xl font-bold mb-4 text-primary text-center">Consulta Pública de Resultados</h1>
+      <h1 className="text-4xl font-bold mb-4 text-primary text-center font-heading">Consulta Pública de Resultados</h1>
       <p className="text-lg text-muted-foreground mb-8 text-center">
         Insira o seu código de estudante para verificar o status da sua inscrição.
       </p>
 
       <Card className="p-6 shadow-xl">
         <CardHeader className="p-0 mb-6">
-          <CardTitle className="text-2xl">Consultar Código</CardTitle>
+          <CardTitle className="text-2xl font-heading">Consultar Código</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <form onSubmit={handleSearch} className="flex space-x-2">
             <Input 
               placeholder="Ex: RDA-2025-0001" 
-              className="flex-1"
+              className="flex-1 font-mono"
               value={studentCode}
               onChange={(e) => setStudentCode(e.target.value)}
               disabled={isLoading}
@@ -137,7 +133,7 @@ const Resultados = () => {
             {result && !isLoading && (
               <div className="text-center space-y-4 w-full">
                 {getStatusDisplay(result.payment_status).icon}
-                <h3 className="text-2xl font-bold">{getStatusDisplay(result.payment_status).title}</h3>
+                <h3 className="text-2xl font-bold font-heading">{getStatusDisplay(result.payment_status).title}</h3>
                 <p className="text-muted-foreground">{getStatusDisplay(result.payment_status).description}</p>
                 
                 <div className="grid grid-cols-2 gap-4 text-sm pt-4 border-t">

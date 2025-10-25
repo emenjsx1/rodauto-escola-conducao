@@ -48,7 +48,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({ currentStep, steps }) => {
               <div
                 className={cn(
                   "flex-1 h-1 mx-2 transition-colors duration-300",
-                  isCompleted ? "bg-primary" : "bg-muted",
+                  isCompleted ? "bg-primary" : "bg-border", // Usando bg-border para inativo
                 )}
               />
             )}

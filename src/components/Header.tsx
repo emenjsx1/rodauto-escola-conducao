@@ -18,10 +18,10 @@ const NavLink: React.FC<{ href: string; label: string }> = ({ href, label }) => 
 
 const Header: React.FC = () => {
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-sm border-primary/10">
       <div className="container flex h-16 items-center justify-between px-4 md:px-8">
         {/* Logo */}
-        <Link to="/" className="text-xl font-bold text-primary">
+        <Link to="/" className="text-2xl font-bold text-primary font-heading">
           RODAUTO
         </Link>
 
@@ -65,7 +65,7 @@ const Header: React.FC = () => {
           </SheetTrigger>
           <SheetContent side="right" className="w-[300px] sm:w-[400px]">
             <div className="flex flex-col space-y-4 pt-6">
-              <Link to="/" className="text-xl font-bold text-primary mb-4">
+              <Link to="/" className="text-2xl font-bold text-primary mb-4 font-heading">
                 RODAUTO
               </Link>
               

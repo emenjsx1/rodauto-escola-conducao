@@ -2,7 +2,7 @@ import React from 'react';
 import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStudentEnrollment, EnrollmentData } from '@/hooks/use-student-enrollment';
-import { Loader2, CheckCircle, XCircle, Clock, Calendar, TrendingUp, FileText } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle, Clock, Calendar, TrendingUp, FileText, Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -10,13 +10,13 @@ import { cn } from '@/lib/utils';
 
 const getExamStatusDisplay = (status: string | null) => {
   if (!status || status === 'pending') {
-    return { icon: Clock, color: 'text-orange-500', text: 'Pendente', badgeVariant: 'secondary' };
+    return { icon: Clock, color: 'text-warning', text: 'Pendente', badgeVariant: 'warning' };
   }
-  if (status === 'approved') {
-    return { icon: CheckCircle, color: 'text-green-600', text: 'Aprovado', badgeVariant: 'default' };
+  if (status === 'approved' || status === 'concluido') {
+    return { icon: CheckCircle, color: 'text-success', text: status === 'concluido' ? 'Concluído' : 'Aprovado', badgeVariant: 'success' };
   }
-  if (status === 'rejected') {
-    return { icon: XCircle, color: 'text-destructive', text: 'Reprovado', badgeVariant: 'destructive' };
+  if (status === 'rejected' || status === 'reprovado') {
+    return { icon: XCircle, color: 'text-destructive', text: status === 'reprovado' ? 'Reprovado' : 'Rejeitado', badgeVariant: 'destructive' };
   }
   return { icon: Clock, color: 'text-muted-foreground', text: 'N/A', badgeVariant: 'outline' };
 };
@@ -32,9 +32,9 @@ const ExamCard: React.FC<{
   const formattedDate = date ? format(new Date(date), 'dd MMMM yyyy', { locale: ptBR }) : 'Não agendado';
 
   return (
-    <Card className={cn("shadow-lg", display.text === 'Aprovado' && 'border-green-500')}>
+    <Card className={cn("shadow-lg", display.text === 'Aprovado' && 'border-success')}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-xl font-semibold">{title}</CardTitle>
+        <CardTitle className="text-xl font-semibold font-heading">{title}</CardTitle>
         <display.icon className={cn("h-6 w-6", display.color)} />
       </CardHeader>
       <CardContent className="space-y-3">
@@ -56,7 +56,7 @@ const ExamCard: React.FC<{
         </div>
         
         {isFinal && status === 'concluido' && (
-            <p className="text-sm text-green-600 font-medium pt-2 border-t">
+            <p className="text-sm text-success font-medium pt-2 border-t">
                 Parabéns! Você concluiu o curso com sucesso.
             </p>
         )}
@@ -121,7 +121,7 @@ const Exames = () => {
         {/* Status Final */}
         <Card className={cn("shadow-lg", enrollment.final_status === 'concluido' && 'border-primary')}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xl font-bold">Status Final do Curso</CardTitle>
+                <CardTitle className="text-xl font-bold font-heading">Status Final do Curso</CardTitle>
                 <FileText className="h-6 w-6 text-primary" />
             </CardHeader>
             <CardContent className="space-y-3">
@@ -140,11 +140,11 @@ const Exames = () => {
         </Card>
       </div>
       
-      <div className="mt-10 p-6 bg-yellow-50 dark:bg-yellow-950 border-l-4 border-yellow-500 rounded-lg">
-        <h3 className="font-semibold flex items-center text-yellow-700 dark:text-yellow-300">
+      <div className="mt-10 p-6 bg-warning/10 dark:bg-warning/20 border-l-4 border-warning rounded-lg">
+        <h3 className="font-semibold flex items-center text-warning">
             <Info className="h-5 w-5 mr-2" /> Nota Importante
         </h3>
-        <p className="text-sm text-yellow-800 dark:text-yellow-200 mt-2">
+        <p className="text-sm text-foreground mt-2">
             Os resultados são atualizados pela administração após a realização de cada exame. Se houver discrepâncias, por favor, contacte a secretaria da Rodauto.
         </p>
       </div>

@@ -5,24 +5,24 @@ import { publicLinks, portalLinks, courseCategories } from "@/lib/navigation";
 
 const Footer: React.FC = () => {
   return (
-    <footer className="border-t bg-gray-50 dark:bg-gray-900 mt-12">
+    <footer className="border-t border-gray-300 bg-muted mt-12">
       <div className="container mx-auto px-4 py-12 md:py-16">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:grid-cols-4">
           
           {/* Coluna 1: Sobre a RODAUTO */}
           <div>
-            <h3 className="text-xl font-bold text-primary mb-4">RODAUTO</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            <h3 className="text-xl font-bold text-primary mb-4 font-heading">RODAUTO</h3>
+            <p className="text-sm text-muted-foreground mb-4">
               Formando condutores responsáveis e seguros em Moçambique.
             </p>
             <div className="flex space-x-4">
-              <a href="#" aria-label="Facebook" className="text-gray-500 hover:text-primary transition-colors">
+              <a href="#" aria-label="Facebook" className="text-muted-foreground hover:text-primary transition-colors">
                 <Facebook size={20} />
               </a>
-              <a href="#" aria-label="Instagram" className="text-gray-500 hover:text-primary transition-colors">
+              <a href="#" aria-label="Instagram" className="text-muted-foreground hover:text-primary transition-colors">
                 <Instagram size={20} />
               </a>
-              <a href="#" aria-label="LinkedIn" className="text-gray-500 hover:text-primary transition-colors">
+              <a href="#" aria-label="LinkedIn" className="text-muted-foreground hover:text-primary transition-colors">
                 <Linkedin size={20} />
               </a>
             </div>
@@ -30,11 +30,11 @@ const Footer: React.FC = () => {
 
           {/* Coluna 2: Navegação */}
           <div>
-            <h4 className="text-lg font-semibold mb-4">Navegação</h4>
+            <h4 className="text-lg font-semibold mb-4 font-heading">Navegação</h4>
             <ul className="space-y-2">
               {publicLinks.map((link) => (
                 <li key={link.href}>
-                  <Link to={link.href} className="text-sm text-gray-600 hover:text-primary dark:text-gray-400 dark:hover:text-primary transition-colors">
+                  <Link to={link.href} className="text-sm text-muted-foreground hover:text-primary transition-colors">
                     {link.label}
                   </Link>
                 </li>
@@ -44,16 +44,16 @@ const Footer: React.FC = () => {
 
           {/* Coluna 3: Cursos e Portais */}
           <div>
-            <h4 className="text-lg font-semibold mb-4">Cursos & Portais</h4>
+            <h4 className="text-lg font-semibold mb-4 font-heading">Cursos & Portais</h4>
             <ul className="space-y-2">
               {courseCategories.slice(0, 4).map((course) => (
                 <li key={course.category}>
-                  <Link to="/cursos" className="text-sm text-gray-600 hover:text-primary dark:text-gray-400 dark:hover:text-primary transition-colors">
+                  <Link to="/cursos" className="text-sm text-muted-foreground hover:text-primary transition-colors">
                     {course.label}
                   </Link>
                 </li>
               ))}
-              <li className="pt-2 border-t mt-2">
+              <li className="pt-2 border-t border-gray-300 mt-2">
                 {portalLinks.map((link) => (
                     <Link key={link.href} to={link.href} className="block text-sm font-medium text-primary hover:underline mt-1">
                         {link.label}
@@ -65,8 +65,8 @@ const Footer: React.FC = () => {
 
           {/* Coluna 4: Contacto */}
           <div>
-            <h4 className="text-lg font-semibold mb-4">Contacto</h4>
-            <ul className="space-y-3 text-sm text-gray-600 dark:text-gray-400">
+            <h4 className="text-lg font-semibold mb-4 font-heading">Contacto</h4>
+            <ul className="space-y-3 text-sm text-muted-foreground">
               <li className="flex items-center">
                 <Phone size={16} className="mr-2 text-primary" />
                 <span>+258 84 XXX XXX / +258 82 XXX XXX</span>
@@ -89,7 +89,7 @@ const Footer: React.FC = () => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-12 border-t pt-6 text-center text-sm text-gray-500 dark:text-gray-500">
+        <div className="mt-12 border-t border-gray-300 pt-6 text-center text-sm text-muted-foreground">
           <p>
             Copyright © {new Date().getFullYear()} RODAUTO. Todos os direitos reservados.
           </p>

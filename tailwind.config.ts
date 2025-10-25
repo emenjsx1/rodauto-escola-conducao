@@ -18,6 +18,11 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['Segoe UI', 'system-ui', '-apple-system', 'sans-serif'],
+        heading: ['Montserrat', 'sans-serif'],
+        mono: ['Courier New', 'monospace'],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -27,6 +32,8 @@ export default {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+          hover: "hsl(var(--primary-hover))", // Novo
+          light: "hsl(var(--primary-light))", // Novo
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -52,6 +59,24 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // Cores de Status
+        success: { // Mapeando Verde Aprovado
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        warning: { // Mapeando Laranja Pendente
+          DEFAULT: "hsl(var(--warning))",
+          foreground: "hsl(var(--warning-foreground))",
+        },
+        partial: { // Mapeando Amarelo Parcial
+          DEFAULT: "hsl(var(--partial))",
+          foreground: "hsl(var(--partial-foreground))",
+        },
+        whatsapp: { // Mapeando Verde WhatsApp
+          DEFAULT: "hsl(var(--whatsapp))",
+          hover: "hsl(var(--whatsapp-hover))",
+        },
+        // Cores do Sidebar (Mantidas, mas ajustadas para o novo esquema)
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -64,9 +89,9 @@ export default {
         },
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        lg: "10px", // Alterado para 10px (Médio)
+        md: "6px", // Alterado para 6px (Pequeno)
+        sm: "4px",
       },
       keyframes: {
         "accordion-down": {

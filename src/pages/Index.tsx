@@ -2,25 +2,34 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link } from "react-router-dom";
 import { Users, BookOpen, Shield, CheckCircle } from "lucide-react";
+import { cn } from "@/lib/utils"; // Importar cn para classes customizadas
 
 const Index = () => {
   return (
     <div className="w-full">
       {/* 1. Hero Section */}
       <section 
-        className="relative h-[60vh] flex items-center justify-center text-center bg-cover bg-center"
-        style={{ backgroundImage: "url('/placeholder.svg')" }} // Using placeholder image
+        className={cn(
+          "relative h-[60vh] flex items-center justify-center text-center p-4 md:p-8",
+          "bg-gradient-to-br from-primary to-primary-light" // Gradiente Azul Rodauto
+        )}
       >
-        <div className="absolute inset-0 bg-black/60" aria-hidden="true"></div>
-        <div className="relative z-10 p-4 md:p-8 max-w-4xl text-white">
-          <h1 className="text-4xl md:text-6xl font-extrabold mb-4 leading-tight">
+        {/* Imagem de Background Sutil (Simulada com classe customizada) */}
+        <div 
+          className="absolute inset-0 opacity-10 bg-cover bg-center" 
+          style={{ backgroundImage: "url('/placeholder.svg')" }} // Usando placeholder.svg para simular a imagem da estrada
+          aria-hidden="true"
+        ></div>
+        
+        <div className="relative z-10 max-w-4xl text-white">
+          <h1 className="text-4xl md:text-6xl font-extrabold mb-4 leading-tight font-heading">
             Forma condutores responsáveis e seguros
           </h1>
           <p className="text-lg md:text-xl mb-8">
             A RODAUTO é a sua escola de condução de excelência em Moçambique.
           </p>
           <Link to="/inscricao">
-            <Button size="lg" className="bg-green-500 hover:bg-green-600 text-white text-lg px-8 py-6">
+            <Button size="lg" className="bg-whatsapp hover:bg-whatsapp-hover text-white text-lg px-8 py-6 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300">
               Fazer Inscrição
             </Button>
           </Link>
@@ -40,9 +49,9 @@ const Index = () => {
       {/* 5. CTA Section */}
       <section className="bg-primary text-primary-foreground py-16 text-center">
         <div className="container mx-auto">
-          <h2 className="text-3xl md:text-4xl font-bold mb-6">Pronto para começar a sua jornada?</h2>
+          <h2 className="text-3xl md:text-4xl font-bold mb-6 font-heading">Pronto para começar a sua jornada?</h2>
           <Link to="/inscricao">
-            <Button size="lg" variant="secondary" className="text-lg px-8 py-6">
+            <Button size="lg" variant="secondary" className="text-lg px-8 py-6 bg-white text-primary hover:bg-gray-100">
               Fazer Inscrição Agora
             </Button>
           </Link>
@@ -53,12 +62,12 @@ const Index = () => {
 };
 
 const FeatureCard: React.FC<{ icon: React.ElementType, title: string, description: string }> = ({ icon: Icon, title, description }) => (
-  <Card className="text-center p-6 shadow-lg hover:shadow-xl transition-shadow duration-300">
+  <Card className="text-center p-6 shadow-light hover:shadow-medium transition-shadow duration-300">
     <CardHeader className="flex flex-col items-center p-0 mb-4">
       <div className="p-3 rounded-full bg-primary/10 text-primary mb-3">
         <Icon size={32} />
       </div>
-      <CardTitle className="text-xl font-semibold">{title}</CardTitle>
+      <CardTitle className="text-xl font-semibold font-heading">{title}</CardTitle>
     </CardHeader>
     <CardContent className="p-0">
       <p className="text-sm text-muted-foreground">{description}</p>
