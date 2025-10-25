@@ -9,6 +9,7 @@ import Step3Conclusao from './Step3Conclusao';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { Loader2 } from 'lucide-react';
 
 // Definindo o esquema completo do formulário (incluindo campos de upload)
 const InscricaoSchema = Step1Schema.extend({
@@ -39,6 +40,7 @@ const CATEGORY_PRICES: Record<string, number> = {
 const InscricaoForm: React.FC = () => {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
+  const [isSubmittingStep1, setIsSubmittingStep1] = useState(false);
   const [studentCode, setStudentCode] = useState<string | null>(null);
   const [enrollmentId, setEnrollmentId] = useState<string | null>(null);
   const [totalPrice, setTotalPrice] = useState(0);
@@ -82,6 +84,7 @@ const InscricaoForm: React.FC = () => {
   };
 
   const onSubmit = async (data: InscricaoFormData) => {
+    setIsSubmittingStep1(true);
     const code = generateStudentCode();
     const price = CATEGORY_PRICES[data.categoria!] || 0;
     
@@ -127,13 +130,15 @@ const InscricaoForm: React.FC = () => {
     } catch (error) {
       console.error('Erro ao submeter a inscrição:', error);
       toast.error("Erro ao iniciar a inscrição. Tente novamente.");
+    } finally {
+      setIsSubmittingStep1(false);
     }
   };
 
   const renderStep = () => {
     switch (currentStep) {
       case 1:
-        return <Step1DadosPessoais onNext={handleSubmit(onSubmit)} />;
+        return <Step1DadosPessoais onNext={handleSubmit(onSubmit)} isSubmitting={isSubmittingStep1} />;
       case 2:
         // Passar dados necessários para o Step 2
         const studentData = JSON.parse(sessionStorage.getItem('rodauto_inscricao_data') || '{}');

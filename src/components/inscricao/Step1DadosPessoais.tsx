@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { courseCategories } from '@/lib/navigation';
+import { Loader2 } from 'lucide-react';
 
 // Schema de validação (adaptado da documentação)
 export const Step1Schema = z.object({
@@ -20,9 +21,10 @@ export const Step1Schema = z.object({
 
 interface Step1DadosPessoaisProps {
   onNext: () => void;
+  isSubmitting: boolean;
 }
 
-const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext }) => {
+const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmitting }) => {
   const { register, formState: { errors }, trigger, setValue, getValues } = useFormContext<z.infer<typeof Step1Schema>>();
 
   const handleNext = async () => {
@@ -46,7 +48,7 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext }) => {
           {errors.nome && <p className="text-sm text-destructive">{errors.nome.message}</p>}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="telefone">Telefone/WhatsApp (Ex: 84 123 456)</Label>
+          <Label htmlFor="telefone">Telefone/WhatsApp (Ex: 84 XXX XXX)</Label>
           <Input id="telefone" placeholder="84 XXX XXX" {...register('telefone')} />
           {errors.telefone && <p className="text-sm text-destructive">{errors.telefone.message}</p>}
         </div>
@@ -120,8 +122,12 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext }) => {
       </div>
 
       <div className="flex justify-end pt-6">
-        <Button type="button" onClick={handleNext}>
-          Próximo Passo
+        <Button type="button" onClick={handleNext} disabled={isSubmitting}>
+          {isSubmitting ? (
+            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+          ) : (
+            'Próximo Passo'
+          )}
         </Button>
       </div>
     </div>
