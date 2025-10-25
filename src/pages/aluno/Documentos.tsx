@@ -8,6 +8,7 @@ import { useStudentEnrollment } from '@/hooks/use-student-enrollment';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge'; // Importação adicionada
 
 // Documentos mockados (mantidos para outros documentos, mas o BI será dinâmico)
 const mockResources = [
