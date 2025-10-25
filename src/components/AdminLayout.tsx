@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { isAdminAuthenticated, logoutAdmin } from '@/lib/admin-auth';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Menu, X, DollarSign, Users, HelpCircle, BookOpen, FileText } from 'lucide-react';
+import { LogOut, LayoutDashboard, Menu, X, DollarSign, Users, HelpCircle, BookOpen, FileText, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
@@ -25,12 +25,14 @@ const adminNavItems = [
 const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description }) => {
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
     if (!isAdminAuthenticated()) {
       navigate('/admin', { replace: true });
       toast.error("Acesso negado. Faça login como administrador.");
     }
+    setAuthChecked(true);
   }, [navigate]);
 
   const handleLogout = () => {
@@ -39,8 +41,17 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
     navigate('/admin', { replace: true });
   };
 
+  if (!authChecked) {
+    // Exibir um carregador enquanto a verificação de autenticação está em andamento
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   if (!isAdminAuthenticated()) {
-    return null; // Prevent rendering content before redirect
+    return null; // Redirecionamento já foi acionado no useEffect
   }
 
   const NavLink: React.FC<{ href: string; label: string; icon: React.ElementType }> = ({ href, label, icon: Icon }) => (
@@ -86,9 +97,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
 
         <div className="mt-8 pt-4 border-t border-sidebar-border absolute bottom-4 w-[calc(100%-32px)]">
             <Button 
-                variant="secondary" 
+                variant="destructive" 
                 onClick={handleLogout} 
-                className="w-full bg-destructive hover:bg-destructive/80 text-destructive-foreground"
+                className="w-full"
             >
                 <LogOut className="mr-2 h-4 w-4" />
                 Sair
@@ -114,9 +125,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
             </nav>
             <div className="mt-8 pt-4 border-t border-sidebar-border absolute bottom-4 w-[calc(100%-32px)]">
                 <Button 
-                    variant="secondary" 
+                    variant="destructive" 
                     onClick={handleLogout} 
-                    className="w-full bg-destructive hover:bg-destructive/80 text-destructive-foreground"
+                    className="w-full"
                 >
                     <LogOut className="mr-2 h-4 w-4" />
                     Sair
