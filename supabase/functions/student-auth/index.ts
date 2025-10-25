@@ -35,12 +35,12 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    // 1. Verifica se o código existe e se o pagamento foi aprovado
+    // 1. Verifica se o código existe e se o pagamento foi aprovado (usando payment_approved)
     const { data: enrollment, error: dbError } = await supabaseService
       .from('enrollments')
-      .select('id, full_name, payment_status')
+      .select('id, full_name, payment_approved')
       .eq('student_code', upperCaseCode)
-      .eq('payment_status', 'approved')
+      .eq('payment_approved', true) // <-- VERIFICAÇÃO CORRIGIDA
       .single();
 
     if (dbError) {
