@@ -67,7 +67,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
   );
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="min-h-screen bg-background flex flex-col lg:flex-row">
       {/* Sidebar (Desktop) */}
       <aside className="hidden lg:block w-64 bg-card border-r shadow-sm h-screen sticky top-0 p-4 flex-shrink-0">
         <div className="flex items-center mb-6 h-16">
