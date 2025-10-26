@@ -28,8 +28,10 @@ export interface EnrollmentData {
   // Status Final
   final_status: 'em_curso' | 'concluido' | 'reprovado' | null;
   
-  // Novo campo
+  // Novos campos de Documentos e Início
   start_date: string | null;
+  id_document_url: string | null;
+  id_document_back_url: string | null;
 }
 
 interface UseStudentEnrollmentResult {
@@ -66,7 +68,7 @@ export function useStudentEnrollment(): UseStudentEnrollmentResult {
             total_price, amount_paid, payment_method, payment_option, payment_approved,
             theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
             practical_exam_status, practical_exam_date, practical_exam_score,
-            final_status, start_date
+            final_status, start_date, id_document_url, id_document_back_url
         `)
         .eq('student_code', studentCode)
         .single();

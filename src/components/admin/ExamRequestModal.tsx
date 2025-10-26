@@ -70,11 +70,14 @@ const ExamRequestModal: React.FC<ExamRequestModalProps> = ({ request, isOpen, on
         setIsSubmitting(false);
         return;
     }
+    
+    // Mapeamento de ação para status do banco de dados
+    const dbStatus = actionType === 'approve' ? 'approved' : 'rejected';
 
     try {
       const updatePayload: Partial<ExamRequest> = {
-        status: actionType,
-        admin_response: adminResponse || (actionType === 'rejected' ? 'Recusado pelo administrador.' : null),
+        status: dbStatus, // Corrigido TS2322
+        admin_response: adminResponse || (actionType === 'reject' ? 'Recusado pelo administrador.' : null), // Corrigido TS2367
         scheduled_date: actionType === 'approve' ? scheduledDate?.toISOString() : null,
         scheduled_time: actionType === 'approve' ? scheduledTime : null,
         scheduled_location: actionType === 'approve' ? scheduledLocation : null,

@@ -37,6 +37,7 @@ interface CrmEnrollmentData extends EnrollmentData {
     theoretical_classes_count: number;
     practical_classes_count: number;
     start_date: string | null; // Adicionado
+    created_at: string; // Adicionado para resolver o erro de filtro
 }
 
 const StudentCrmTable: React.FC = () => {

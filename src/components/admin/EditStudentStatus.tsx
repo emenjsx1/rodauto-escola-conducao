@@ -184,8 +184,8 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
       <Input
         id={field}
         type="number"
-        // Garante que o valor seja uma string vazia se for null/undefined para evitar warnings do React
-        value={formData[field] !== null && formData[field] !== undefined ? formData[field] : ''}
+        // Correção TS2322: Garante que o valor seja uma string (mesmo que vazia) ou um número, mas como é um input type="number", string vazia é o ideal para controle.
+        value={formData[field] !== null && formData[field] !== undefined ? String(formData[field]) : ''}
         onChange={(e) => handleChange(field, e.target.value)}
         min={0}
         max={100}

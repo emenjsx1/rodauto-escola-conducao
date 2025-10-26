@@ -9,20 +9,16 @@ import { format, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import DataTableFilters from './DataTableFilters';
 import { sendNotificationEmail } from '@/integrations/supabase/functions'; // Importando a função de e-mail
+import { EnrollmentData } from '@/hooks/use-student-enrollment'; // Importando a interface atualizada
 
-interface Enrollment {
-  id: string;
-  student_code: string;
-  full_name: string;
-  category: string;
-  amount_paid: number;
-  payment_method: string | null;
-  payment_status: 'pending' | 'approved' | 'rejected' | 'review'; // Adicionado 'review'
+// Estendendo EnrollmentData para incluir campos específicos da tabela
+interface Enrollment extends EnrollmentData {
   payment_receipt_url: string | null;
   id_document_url: string | null; // Frente do BI
   id_document_back_url: string | null; // Verso do BI (Novo)
   created_at: string;
   email: string; // Adicionado email para notificação
+  start_date: string | null; // Adicionado para resolver o erro
 }
 
 const getStatusBadge = (status: Enrollment['payment_status']) => {
@@ -58,14 +54,16 @@ const EnrollmentsTable: React.FC = () => {
       // Fetch all enrollments, including email for notifications
       const { data, error } = await supabase
         .from('enrollments')
-        .select('*, email') // Selecionando o campo email
+        .select(`
+            id, student_code, full_name, category, amount_paid, total_price, payment_method, payment_status, payment_approved_at, created_at, email, payment_receipt_url, id_document_url, id_document_back_url, payment_approved, payment_option, theoretical_exam_status, theoretical_exam_date, theoretical_exam_score, practical_exam_status, practical_exam_date, practical_exam_score, final_status, start_date
+        `)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
 
       setAllEnrollments(data as Enrollment[]);
     } catch (error) {
-      console.error('Error fetching enrollments:', error);
+      console.error('Error fetching financial records:', error);
       toast.error("Erro ao carregar inscrições.");
     } finally {
       setIsLoading(false);
@@ -118,13 +116,13 @@ const EnrollmentsTable: React.FC = () => {
           await sendNotificationEmail({
               to: enrollment.email,
               subject: `RODAUTO: Pagamento Aprovado - Código ${enrollment.student_code}`,
-              body: `Olá ${enrollment.full_name},\n\nO seu pagamento foi aprovado com sucesso! Você já pode aceder ao Portal do Aluno (${window.location.origin}/aluno) para começar a agendar suas aulas e acompanhar seu progresso. Seu código de estudante é: ${enrollment.student_code}.`,
+              body: `Olá ${enrollment.full_name.split(' ')[0]},\n\nO seu pagamento foi aprovado com sucesso! Você já pode aceder ao Portal do Aluno (${window.location.origin}/aluno) para acompanhar suas aulas e acompanhar seu progresso. Seu código de estudante é: ${enrollment.student_code}.`,
           });
       } else if (newStatus === 'rejected') {
           await sendNotificationEmail({
               to: enrollment.email,
               subject: `RODAUTO: Pagamento Rejeitado - Código ${enrollment.student_code}`,
-              body: `Olá ${enrollment.full_name},\n\nO seu comprovante de pagamento foi rejeitado. Por favor, entre em contato com a secretaria da Rodauto para resolver a situação.`,
+              body: `Olá ${enrollment.full_name.split(' ')[0]},\n\nO seu comprovante de pagamento foi rejeitado. Por favor, entre em contato com a secretaria da Rodauto para resolver a situação.`,
           });
       }
 

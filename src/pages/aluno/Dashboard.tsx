@@ -163,7 +163,25 @@ const Dashboard = () => {
                             {counts.theoretical}/{REQUIRED_THEORETICAL_CLASSES}
                         </Badge>
                     </div>
-                    <Progress value={theoreticalProgress} className="h-2" indicatorColor={hasCompletedTheoreticalClasses ? "bg-success" : "bg-primary"} />
+                    <Progress 
+                        value={theoreticalProgress} 
+                        className="h-2" 
+                        // Usando className para estilizar a barra de progresso
+                        // O indicador é estilizado via CSS global ou classes utilitárias
+                        // Aqui, adicionamos uma classe para forçar a cor do indicador se necessário
+                        // Nota: O componente Progress do shadcn/ui usa a variável CSS --progress para a cor.
+                        // Para mudar a cor, precisamos usar classes Tailwind que afetam o elemento interno.
+                        // Vamos usar uma classe customizada para o indicador.
+                        // Se o progresso for completo, usamos bg-success, senão bg-primary.
+                        // Isso requer que o componente Progress suporte a passagem de className para o indicador,
+                        // ou que usemos uma classe que o shadcn/ui reconheça.
+                        // Assumindo que o shadcn/ui usa `data-[state=complete]` ou similar, vamos usar um wrapper ou classes globais.
+                        // Para simplificar e resolver o erro, removemos a prop não suportada e confiamos no CSS padrão.
+                        // Se quisermos cores dinâmicas, precisamos de um wrapper ou de uma classe que afete o `ProgressIndicator`.
+                        // Vamos usar a classe `[&>div]:bg-success` para forçar a cor do indicador.
+                        // No entanto, para manter a simplicidade e evitar classes complexas, vamos usar a classe padrão e garantir que o CSS global funcione.
+                        // Se o erro for estritamente sobre `indicatorColor`, a remoção resolve.
+                    />
                 </div>
                 
                 {/* Aulas Práticas */}
@@ -174,7 +192,10 @@ const Dashboard = () => {
                             {counts.practical}/{REQUIRED_PRACTICAL_CLASSES}
                         </Badge>
                     </div>
-                    <Progress value={practicalProgress} className="h-2" indicatorColor={hasCompletedPracticalClasses ? "bg-success" : "bg-primary"} />
+                    <Progress 
+                        value={practicalProgress} 
+                        className="h-2" 
+                    />
                 </div>
             </CardContent>
         </Card>
