@@ -1,207 +1,269 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Search, Filter, ChevronDown, Loader2, Calendar as CalendarIcon } from 'lucide-react';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
-import { format, isSameDay } from 'date-fns';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ptBR } from 'date-fns/locale';
-import { EnrollmentData } from '@/types/enrollment'; // Usando o tipo centralizado
+import { Loader2, Edit, DollarSign } from 'lucide-react';
+import { EnrollmentData } from '@/hooks/use-student-enrollment';
+import EditStudentStatus from './EditStudentStatus';
+import DataTableFilters from './DataTableFilters';
+import { isSameDay, format } from 'date-fns';
 
-// Definindo o tipo localmente para a tabela CRM, que é o mesmo que EnrollmentData
-type CrmEnrollmentData = EnrollmentData;
-
-interface StudentCrmTableProps {
-  data: CrmEnrollmentData[];
-  isLoading: boolean;
-  onEdit: (enrollment: CrmEnrollmentData) => void;
-}
-
-const statusMap: Record<string, { label: string, variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning' }> = {
-  pending: { label: 'Pendente', variant: 'warning' },
-  approved: { label: 'Aprovado', variant: 'success' },
-  rejected: { label: 'Rejeitado', variant: 'destructive' },
-  'em_curso': { label: 'Em Curso', variant: 'default' },
-  'concluido': { label: 'Concluído', variant: 'success' },
-  'reprovado': { label: 'Reprovado', variant: 'destructive' },
+const getStatusBadge = (status: string | null) => {
+  if (!status || status === 'pending') {
+    return <Badge variant="warning">Pendente</Badge>;
+  }
+  if (status === 'approved' || status === 'concluido') {
+    return <Badge variant="success">{status === 'concluido' ? 'Concluído' : 'Aprovado'}</Badge>;
+  }
+  if (status === 'rejected' || status === 'reprovado') {
+    return <Badge variant="destructive">{status === 'reprovado' ? 'Reprovado' : 'Rejeitado'}</Badge>;
+  }
+  if (status === 'em_curso') {
+    return <Badge variant="default">Em Curso</Badge>;
+  }
+  if (status === 'review') {
+    return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>;
+  }
+  return <Badge variant="outline">N/A</Badge>;
 };
 
-const StudentCrmTable: React.FC<StudentCrmTableProps> = ({ data, isLoading, onEdit }) => {
+// Estendendo o tipo para incluir os campos de pagamento necessários e contagem de aulas
+interface CrmEnrollmentData extends EnrollmentData {
+    total_price: number;
+    amount_paid: number;
+    payment_option: 'total' | 'parcelas';
+    theoretical_classes_count: number;
+    practical_classes_count: number;
+    start_date: string | null; // Adicionado
+}
+
+const StudentCrmTable: React.FC = () => {
+  const [allStudents, setAllStudents] = useState<CrmEnrollmentData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<CrmEnrollmentData | null>(null);
+
+  // Estados de Filtro
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
 
-  const allStatuses = useMemo(() => {
-    const paymentStatuses = Array.from(new Set(data.map(e => e.payment_status)));
-    const finalStatuses = Array.from(new Set(data.map(e => e.final_status || 'em_curso')));
-    return [...paymentStatuses, ...finalStatuses].filter(Boolean) as string[];
-  }, [data]);
+  useEffect(() => {
+    fetchStudents();
+  }, []);
 
-  const filteredData = useMemo(() => {
-    let filtered = data;
+  const fetchStudents = async () => {
+    setIsLoading(true);
+    try {
+      // 1. Buscar todas as inscrições com dados de pagamento e exames, e as aulas relacionadas
+      const { data: enrollmentsData, error: enrollmentsError } = await supabase
+        .from('enrollments')
+        .select(`
+            id, student_code, full_name, category, payment_status, created_at,
+            theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
+            practical_exam_status, practical_exam_date, practical_exam_score,
+            final_status, total_price, amount_paid, payment_option, start_date,
+            classes(class_type, status)
+        `)
+        .order('created_at', { ascending: false });
 
-    if (searchTerm) {
-      filtered = filtered.filter(s =>
-        s.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        s.student_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        s.email.toLowerCase().includes(searchTerm.toLowerCase())
-      );
+      if (enrollmentsError) throw enrollmentsError;
+
+      // 2. Processar a contagem de aulas no cliente
+      const combinedData: CrmEnrollmentData[] = enrollmentsData.map((e: any) => {
+        const theoreticalClasses = e.classes.filter((c: any) => c.class_type === 'teorica' && c.status === 'concluida').length;
+        const practicalClasses = e.classes.filter((c: any) => c.class_type === 'pratica' && c.status === 'concluida').length;
+        
+        // Remove a propriedade 'classes' antes de retornar o objeto principal
+        const { classes, ...enrollmentDetails } = e;
+
+        return {
+            ...enrollmentDetails,
+            theoretical_classes_count: theoreticalClasses,
+            practical_classes_count: practicalClasses,
+        } as CrmEnrollmentData;
+      });
+
+      setAllStudents(combinedData);
+    } catch (error) {
+      console.error('Error fetching students:', error);
+      toast.error("Erro ao carregar a lista de alunos.");
+    } finally {
+      setIsLoading(false);
     }
+  };
 
-    if (statusFilters.length > 0) {
-      filtered = filtered.filter(s =>
-        statusFilters.includes(s.payment_status) || statusFilters.includes(s.final_status || 'em_curso')
+  const filteredStudents = useMemo(() => {
+    let filtered = allStudents;
+    const lowerCaseSearch = searchTerm.toLowerCase();
+
+    if (lowerCaseSearch) {
+      filtered = filtered.filter(s => 
+        s.full_name.toLowerCase().includes(lowerCaseSearch) ||
+        s.student_code.toLowerCase().includes(lowerCaseSearch)
       );
     }
 
     if (dateFilter) {
-      // CORREÇÃO 2: created_at agora existe em CrmEnrollmentData (que é EnrollmentData)
       filtered = filtered.filter(s => 
-        s.created_at && isSameDay(new Date(s.created_at), dateFilter)
+        isSameDay(new Date(s.created_at), dateFilter)
       );
     }
 
     return filtered;
-  }, [data, searchTerm, statusFilters, dateFilter]);
+  }, [allStudents, searchTerm, dateFilter]);
 
-  const handleStatusFilterChange = (status: string, checked: boolean) => {
-    setStatusFilters(prev =>
-      checked ? [...prev, status] : prev.filter(s => s !== status)
-    );
+  const handleEdit = (student: CrmEnrollmentData) => {
+    setSelectedStudent(student);
+    setIsModalOpen(true);
   };
 
-  const getStatusBadge = (status: string | null | undefined, defaultStatus: string = 'em_curso') => {
-    const key = status || defaultStatus;
-    const info = statusMap[key] || { label: key, variant: 'default' };
-    return <Badge variant={info.variant}>{info.label}</Badge>;
+  const handleUpdate = (updatedEnrollment: EnrollmentData) => {
+    // O hook useStudentEnrollment não tem todos os campos, então precisamos garantir que o tipo seja CrmEnrollmentData
+    setAllStudents(prev => 
+      prev.map(s => s.id === updatedEnrollment.id ? { 
+        ...s, 
+        ...updatedEnrollment,
+        // Mantemos as contagens de aulas, pois elas não são atualizadas pelo modal de status
+        theoretical_classes_count: s.theoretical_classes_count,
+        practical_classes_count: s.practical_classes_count,
+      } as CrmEnrollmentData : s)
+    );
+    setSelectedStudent(prev => prev ? { 
+        ...prev, 
+        ...updatedEnrollment,
+        // Mantemos as contagens de aulas
+        theoretical_classes_count: prev.theoretical_classes_count,
+        practical_classes_count: prev.practical_classes_count,
+    } as CrmEnrollmentData : null);
+  };
+  
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setDateFilter(undefined);
   };
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center h-64">
+      <div className="flex justify-center items-center h-40">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col md:flex-row gap-4 justify-between">
-        <div className="relative w-full md:w-1/3">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Pesquisar por nome, código ou email..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-
-        <div className="flex gap-4">
-          {/* Filtro de Data */}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant={"outline"}
-                className={cn(
-                  "w-[280px] justify-start text-left font-normal",
-                  !dateFilter && "text-muted-foreground"
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {dateFilter ? format(dateFilter, "PPP", { locale: ptBR }) : "Filtrar por Data de Inscrição"}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0">
-              <Calendar
-                mode="single"
-                selected={dateFilter}
-                onSelect={setDateFilter}
-                initialFocus
-                locale={ptBR}
-              />
-              {dateFilter && (
-                <div className="p-2 border-t">
-                  <Button variant="ghost" onClick={() => setDateFilter(undefined)} className="w-full">
-                    Limpar Filtro
-                  </Button>
-                </div>
-              )}
-            </PopoverContent>
-          </Popover>
-
-          {/* Filtro de Status */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="ml-auto">
-                <Filter className="mr-2 h-4 w-4" /> Status ({statusFilters.length}) <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-[200px]">
-              <DropdownMenuLabel>Filtrar por Status</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {allStatuses.map(status => {
-                const info = statusMap[status] || { label: status, variant: 'default' };
-                return (
-                  <DropdownMenuCheckboxItem
-                    key={status}
-                    checked={statusFilters.includes(status)}
-                    onCheckedChange={(checked) => handleStatusFilterChange(status, checked)}
-                  >
-                    {info.label}
-                  </DropdownMenuCheckboxItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+  if (allStudents.length === 0) {
+    return (
+      <div className="text-center p-10 bg-card rounded-lg shadow">
+        <p className="text-lg text-muted-foreground">Nenhum aluno encontrado.</p>
       </div>
+    );
+  }
 
-      <div className="rounded-md border overflow-x-auto">
+  return (
+    <>
+      <DataTableFilters
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        dateFilter={dateFilter}
+        onDateFilterChange={setDateFilter}
+        placeholder="Pesquisar por nome ou código do aluno..."
+        onClear={handleClearFilters}
+      />
+
+      <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Código</TableHead>
               <TableHead>Nome</TableHead>
-              <TableHead>Categoria</TableHead>
-              <TableHead>Status Pagamento</TableHead>
+              <TableHead>Cat.</TableHead>
+              <TableHead className="text-center">Pagamento</TableHead>
+              <TableHead className="text-right">Valor Pago</TableHead>
+              <TableHead className="text-center">Aulas T.</TableHead>
+              <TableHead className="text-center">Aulas P.</TableHead>
+              <TableHead>Teórico</TableHead>
+              <TableHead>Prático</TableHead>
               <TableHead>Status Final</TableHead>
-              <TableHead>Inscrição</TableHead>
-              <TableHead className="text-right">Ações</TableHead>
+              <TableHead>Data Início</TableHead>
+              <TableHead className="w-[100px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredData.length > 0 ? (
-              filteredData.map((enrollment) => (
-                <TableRow key={enrollment.id}>
-                  <TableCell className="font-medium">{enrollment.student_code}</TableCell>
-                  <TableCell>{enrollment.full_name}</TableCell>
-                  <TableCell>{enrollment.category}</TableCell>
-                  <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
-                  <TableCell>{getStatusBadge(enrollment.final_status, 'em_curso')}</TableCell>
-                  <TableCell>{format(new Date(enrollment.created_at), 'dd/MM/yyyy', { locale: ptBR })}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="secondary" size="sm" onClick={() => onEdit(enrollment)}>
-                      Detalhes
-                    </Button>
-                  </TableCell>
+            {filteredStudents.length === 0 ? (
+                <TableRow>
+                    <TableCell colSpan={12} className="h-24 text-center text-muted-foreground">
+                        Nenhum aluno corresponde aos filtros.
+                    </TableCell>
                 </TableRow>
-              ))
             ) : (
-              <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
-                  Nenhum aluno encontrado.
-                </TableCell>
-              </TableRow>
+                filteredStudents.map((student) => {
+                    const isFullyPaid = student.amount_paid >= student.total_price;
+                    const paymentDisplay = isFullyPaid 
+                        ? <Badge variant="success">Pago Total</Badge> 
+                        : student.payment_option === 'parcelas' 
+                        ? <Badge variant="warning">Parcial</Badge>
+                        : getStatusBadge(student.payment_status);
+
+                    return (
+                        <TableRow key={student.id}>
+                            <TableCell className="font-medium">{student.student_code}</TableCell>
+                            <TableCell>{student.full_name}</TableCell>
+                            <TableCell>Cat. {student.category}</TableCell>
+                            <TableCell className="text-center">{paymentDisplay}</TableCell>
+                            <TableCell className="text-right font-semibold">
+                                {student.amount_paid.toLocaleString('pt-MZ')} MZN 
+                                {student.payment_option === 'parcelas' && !isFullyPaid && (
+                                    <span className="text-xs text-muted-foreground block">
+                                        / {student.total_price.toLocaleString('pt-MZ')} MZN
+                                    </span>
+                                )}
+                            </TableCell>
+                            <TableCell className="text-center">
+                                <Badge variant={student.theoretical_classes_count >= 40 ? 'success' : 'destructive'}>
+                                    {student.theoretical_classes_count}/40
+                                </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                                <Badge variant={student.practical_classes_count >= 27 ? 'success' : 'destructive'}>
+                                    {student.practical_classes_count}/27
+                                </Badge>
+                            </TableCell>
+                            <TableCell>{getStatusBadge(student.theoretical_exam_status)}</TableCell>
+                            <TableCell>{getStatusBadge(student.practical_exam_status)}</TableCell>
+                            <TableCell>{getStatusBadge(student.final_status)}</TableCell>
+                            <TableCell className="text-sm">
+                                {student.start_date ? format(new Date(student.start_date), 'dd/MM/yyyy') : 'N/A'}
+                            </TableCell>
+                            <TableCell className="text-right">
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => handleEdit(student)}
+                            >
+                                <Edit className="h-4 w-4 mr-2" />
+                                Editar
+                            </Button>
+                            </TableCell>
+                        </TableRow>
+                    );
+                })
             )}
           </TableBody>
         </Table>
       </div>
-    </div>
+
+      {selectedStudent && (
+        <EditStudentStatus
+          enrollment={selectedStudent}
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onUpdate={handleUpdate}
+          theoreticalClassesCount={selectedStudent.theoretical_classes_count}
+          practicalClassesCount={selectedStudent.practical_classes_count}
+        />
+      )}
+    </>
   );
 };
 

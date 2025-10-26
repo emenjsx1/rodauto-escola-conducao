@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Calendar as CalendarIcon, Loader2, Save, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { EnrollmentData, ExamStatus, FinalStatus } from '@/types/enrollment'; // Importando tipos centralizados
+import { EnrollmentData } from '@/hooks/use-student-enrollment';
 import { cn } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -16,7 +16,7 @@ import { ptBR } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 
 interface EditStudentStatusProps {
-  enrollment: EnrollmentData; // Usando o tipo completo que inclui start_date, total_price, amount_paid, etc.
+  enrollment: EnrollmentData & { total_price: number; amount_paid: number; payment_option: 'total' | 'parcelas'; start_date: string | null };
   isOpen: boolean;
   onClose: () => void;
   onUpdate: (updatedEnrollment: EnrollmentData) => void;
@@ -24,6 +24,9 @@ interface EditStudentStatusProps {
   theoreticalClassesCount: number;
   practicalClassesCount: number;
 }
+
+type ExamStatus = 'pending' | 'approved' | 'rejected';
+type FinalStatus = 'em_curso' | 'concluido' | 'reprovado';
 
 const EXAM_STATUS_OPTIONS: { value: ExamStatus, label: string }[] = [
   { value: 'pending', label: 'Pendente' },
@@ -45,20 +48,19 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     theoreticalClassesCount,
     practicalClassesCount
 }) => {
-  // Inicializa o estado com os dados da inscrição
-  const [formData, setFormData] = useState<Partial<EnrollmentData>>(enrollment);
+  // Inicializa o estado com os dados da inscrição, garantindo que as datas sejam objetos Date ou undefined
+  const [formData, setFormData] = useState<Partial<EnrollmentData & { start_date: string | null }>>(enrollment);
   const [isSaving, setIsSaving] = useState(false);
 
   React.useEffect(() => {
     setFormData(enrollment);
   }, [enrollment]);
 
-  // O campo pode ser qualquer chave de EnrollmentData
-  const handleChange = (field: keyof EnrollmentData, value: any) => {
+  const handleChange = (field: keyof EnrollmentData | 'start_date', value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleDateChange = (field: keyof EnrollmentData, date: Date | undefined) => {
+  const handleDateChange = (field: keyof EnrollmentData | 'start_date', date: Date | undefined) => {
     // Armazena a data como ISO string ou null
     handleChange(field, date ? date.toISOString() : null);
   };
@@ -74,7 +76,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
   const isTimeConstraintMet = minTheoreticalExamDate && isBefore(new Date(), minTheoreticalExamDate); 
 
   // Regra: Não pode agendar exame teórico sem pagamento total e 40 aulas teóricas
-  const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses && (!minTheoreticalExamDate || !isTimeConstraintMet);
+  const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses && !isTimeConstraintMet;
   
   // Regra: Não pode agendar exame prático sem pagamento total, aprovação no teórico e 27 aulas práticas
   const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
@@ -85,20 +87,20 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     setIsSaving(true);
     
     // Função auxiliar para garantir que valores vazios sejam null
-    const cleanValue = (value: any) => (value === '' || value === undefined || value === null) ? null : value;
+    const cleanValue = (value: any) => (value === '' || value === undefined) ? null : value;
 
     // Prepara os dados para o Supabase
-    const updatePayload: Partial<EnrollmentData> = {
+    const updatePayload = {
       start_date: cleanValue(formData.start_date),
-      theoretical_exam_status: cleanValue(formData.theoretical_exam_status) as ExamStatus | null,
+      theoretical_exam_status: cleanValue(formData.theoretical_exam_status),
       theoretical_exam_date: cleanValue(formData.theoretical_exam_date),
       // Garante que a pontuação seja um número ou null
       theoretical_exam_score: cleanValue(formData.theoretical_exam_score) ? Number(formData.theoretical_exam_score) : null,
-      practical_exam_status: cleanValue(formData.practical_exam_status) as ExamStatus | null,
+      practical_exam_status: cleanValue(formData.practical_exam_status),
       practical_exam_date: cleanValue(formData.practical_exam_date),
       // Garante que a pontuação seja um número ou null
       practical_exam_score: cleanValue(formData.practical_exam_score) ? Number(formData.practical_exam_score) : null,
-      final_status: cleanValue(formData.final_status) as FinalStatus | null,
+      final_status: cleanValue(formData.final_status),
     };
 
     try {
@@ -122,7 +124,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     }
   };
 
-  const renderDateField = (field: keyof EnrollmentData, label: string, disabled: boolean) => {
+  const renderDateField = (field: keyof EnrollmentData | 'start_date', label: string, disabled: boolean) => {
     // Converte a string ISO para objeto Date para o componente Calendar
     const dateValue = formData[field] ? new Date(formData[field] as string) : undefined;
     
@@ -176,27 +178,21 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
     </div>
   );
 
-  const renderScoreInput = (field: keyof EnrollmentData, label: string, disabled: boolean) => {
-    // CORREÇÃO 1: Garante que o valor passado para o Input seja string ou number.
-    // Se for null/undefined, usa string vazia.
-    const value = formData[field];
-    const inputValue = (value !== null && value !== undefined) ? String(value) : '';
-
-    return (
-      <div className="space-y-2">
-        <Label htmlFor={field}>Pontuação (0-100)</Label>
-        <Input
-          id={field}
-          type="number"
-          value={inputValue}
-          onChange={(e) => handleChange(field, e.target.value)}
-          min={0}
-          max={100}
-          disabled={disabled}
-        />
-      </div>
-    );
-  };
+  const renderScoreInput = (field: keyof EnrollmentData, label: string, disabled: boolean) => (
+    <div className="space-y-2">
+      <Label htmlFor={field}>Pontuação (0-100)</Label>
+      <Input
+        id={field}
+        type="number"
+        // Garante que o valor seja uma string vazia se for null/undefined para evitar warnings do React
+        value={formData[field] !== null && formData[field] !== undefined ? formData[field] : ''}
+        onChange={(e) => handleChange(field, e.target.value)}
+        min={0}
+        max={100}
+        disabled={disabled}
+      />
+    </div>
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>

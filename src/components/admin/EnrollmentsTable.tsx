@@ -1,81 +1,111 @@
-import React, { useState, useMemo } from 'react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Search, Filter, ChevronDown, Loader2, Check, X } from 'lucide-react';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Badge } from '@/components/ui/badge';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
-import { EnrollmentData, PaymentStatus } from '@/types/enrollment'; // Usando o tipo centralizado
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, CheckCircle, XCircle, Download, Eye, FileText } from 'lucide-react';
+import { format, isSameDay } from 'date-fns';
+import { cn } from '@/lib/utils';
+import DataTableFilters from './DataTableFilters';
+import { sendNotificationEmail } from '@/integrations/supabase/functions'; // Importando a função de e-mail
 
-// Usamos EnrollmentData como o tipo base para a tabela
-type Enrollment = EnrollmentData;
-
-interface EnrollmentsTableProps {
-  data: Enrollment[];
-  isLoading: boolean;
-  refetch: () => void;
+interface Enrollment {
+  id: string;
+  student_code: string;
+  full_name: string;
+  category: string;
+  amount_paid: number;
+  payment_method: string | null;
+  payment_status: 'pending' | 'approved' | 'rejected' | 'review'; // Adicionado 'review'
+  payment_receipt_url: string | null;
+  id_document_url: string | null; // Frente do BI
+  id_document_back_url: string | null; // Verso do BI (Novo)
+  created_at: string;
+  email: string; // Adicionado email para notificação
 }
 
-const statusMap: Record<PaymentStatus, { label: string, variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning' }> = {
-  pending: { label: 'Pendente', variant: 'warning' },
-  approved: { label: 'Aprovado', variant: 'success' },
-  rejected: { label: 'Rejeitado', variant: 'destructive' },
+const getStatusBadge = (status: Enrollment['payment_status']) => {
+  switch (status) {
+    case 'approved':
+      return <Badge variant="success">Aprovado</Badge>;
+    case 'rejected':
+      return <Badge variant="destructive">Rejeitado</Badge>;
+    case 'review':
+      return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>; // Usando uma cor diferente para 'review'
+    case 'pending':
+    default:
+      return <Badge variant="warning">Pendente</Badge>;
+  }
 };
 
-const EnrollmentsTable: React.FC<EnrollmentsTableProps> = ({ data, isLoading, refetch }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilters, setStatusFilters] = useState<PaymentStatus[]>([]);
+const EnrollmentsTable: React.FC = () => {
+  const [allEnrollments, setAllEnrollments] = useState<Enrollment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
+  
+  // Estados de Filtro
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
 
-  const allStatuses: PaymentStatus[] = useMemo(() => {
-    return Array.from(new Set(data.map(e => e.payment_status))) as PaymentStatus[];
-  }, [data]);
+  useEffect(() => {
+    fetchEnrollments();
+  }, []);
 
-  const filteredData = useMemo(() => {
-    let filtered = data;
+  const fetchEnrollments = async () => {
+    setIsLoading(true);
+    try {
+      // Fetch all enrollments, including email for notifications
+      const { data, error } = await supabase
+        .from('enrollments')
+        .select('*, email') // Selecionando o campo email
+        .order('created_at', { ascending: false });
 
-    if (searchTerm) {
-      filtered = filtered.filter(e =>
-        e.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        e.student_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        e.email.toLowerCase().includes(searchTerm.toLowerCase())
+      if (error) throw error;
+
+      setAllEnrollments(data as Enrollment[]);
+    } catch (error) {
+      console.error('Error fetching enrollments:', error);
+      toast.error("Erro ao carregar inscrições.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const filteredEnrollments = useMemo(() => {
+    let filtered = allEnrollments;
+    const lowerCaseSearch = searchTerm.toLowerCase();
+
+    if (lowerCaseSearch) {
+      filtered = filtered.filter(e => 
+        e.full_name.toLowerCase().includes(lowerCaseSearch) ||
+        e.student_code.toLowerCase().includes(lowerCaseSearch)
       );
     }
 
-    if (statusFilters.length > 0) {
-      filtered = filtered.filter(e => statusFilters.includes(e.payment_status));
+    if (dateFilter) {
+      filtered = filtered.filter(e => 
+        isSameDay(new Date(e.created_at), dateFilter)
+      );
     }
 
     return filtered;
-  }, [data, searchTerm, statusFilters]);
+  }, [allEnrollments, searchTerm, dateFilter]);
 
-  const handleStatusFilterChange = (status: PaymentStatus, checked: boolean) => {
-    setStatusFilters(prev =>
-      checked ? [...prev, status] : prev.filter(s => s !== status)
-    );
-  };
-
-  const handleUpdateStatus = async (enrollment: Enrollment, newStatus: PaymentStatus) => {
-    if (enrollment.payment_status === newStatus) return;
-
+  const handleStatusUpdate = async (enrollment: Enrollment, newStatus: 'approved' | 'rejected') => {
     setIsUpdating(enrollment.id);
-
-    const updatePayload: Partial<Enrollment> = {
-      payment_status: newStatus,
-      payment_approved: newStatus === 'approved',
-      payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
-    };
-
-    // CORREÇÃO 3: start_date agora existe em Enrollment (EnrollmentData)
-    // Se for aprovado, e o aluno ainda não tiver uma data de início, define a data de início agora.
-    if (newStatus === 'approved' && !enrollment.start_date) {
-        updatePayload.start_date = new Date().toISOString();
-    }
-
     try {
+      const updatePayload: any = { 
+          payment_status: newStatus,
+          payment_approved: newStatus === 'approved',
+          payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
+      };
+      
+      // Se for aprovado, e o aluno ainda não tiver uma data de início, define a data de início agora.
+      if (newStatus === 'approved' && !enrollment.start_date) {
+          updatePayload.start_date = new Date().toISOString();
+      }
+
       const { error } = await supabase
         .from('enrollments')
         .update(updatePayload)
@@ -83,120 +113,179 @@ const EnrollmentsTable: React.FC<EnrollmentsTableProps> = ({ data, isLoading, re
 
       if (error) throw error;
 
-      toast.success(`Inscrição de ${enrollment.full_name} atualizada para ${statusMap[newStatus].label}.`);
-      refetch();
+      // 1. Envio de E-mail
+      if (newStatus === 'approved') {
+          await sendNotificationEmail({
+              to: enrollment.email,
+              subject: `RODAUTO: Pagamento Aprovado - Código ${enrollment.student_code}`,
+              body: `Olá ${enrollment.full_name},\n\nO seu pagamento foi aprovado com sucesso! Você já pode aceder ao Portal do Aluno (${window.location.origin}/aluno) para começar a agendar suas aulas e acompanhar seu progresso. Seu código de estudante é: ${enrollment.student_code}.`,
+          });
+      } else if (newStatus === 'rejected') {
+          await sendNotificationEmail({
+              to: enrollment.email,
+              subject: `RODAUTO: Pagamento Rejeitado - Código ${enrollment.student_code}`,
+              body: `Olá ${enrollment.full_name},\n\nO seu comprovante de pagamento foi rejeitado. Por favor, entre em contato com a secretaria da Rodauto para resolver a situação.`,
+          });
+      }
+
+      // 2. Atualiza o estado local (allEnrollments)
+      setAllEnrollments(prev => 
+        prev.map(e => e.id === enrollment.id ? { 
+          ...e, 
+          ...updatePayload,
+          payment_status: newStatus,
+        } as Enrollment : e)
+      );
+      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso! Notificação enviada.`);
     } catch (error) {
-      console.error('Erro ao atualizar status:', error);
-      toast.error("Falha ao atualizar o status da inscrição.");
+      console.error('Error updating status:', error);
+      toast.error("Erro ao atualizar o status.");
     } finally {
       setIsUpdating(null);
     }
   };
 
-  const getStatusBadge = (status: PaymentStatus) => {
-    const info = statusMap[status];
-    return <Badge variant={info.variant}>{info.label}</Badge>;
+  const handleDownloadFile = (filePath: string, type: 'receipt' | 'id_front' | 'id_back') => {
+    if (!filePath) return;
+
+    try {
+      // Usar getPublicUrl para obter o link direto, já que o bucket é público
+      const { data } = supabase.storage
+        .from('receipts')
+        .getPublicUrl(filePath);
+      
+      if (data?.publicUrl) {
+        window.open(data.publicUrl, '_blank');
+      } else {
+        throw new Error("URL não encontrada.");
+      }
+    } catch (error) {
+      console.error(`Error generating download URL for ${type}:`, error);
+      toast.error(`Erro ao gerar link de download do documento.`);
+    }
+  };
+  
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setDateFilter(undefined);
   };
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center h-64">
+      <div className="flex justify-center items-center h-40">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col md:flex-row gap-4 justify-between">
-        <div className="relative w-full md:w-1/3">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Pesquisar por nome, código ou email..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="ml-auto">
-              <Filter className="mr-2 h-4 w-4" /> Status ({statusFilters.length}) <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[200px]">
-            <DropdownMenuLabel>Filtrar por Status</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {allStatuses.map(status => {
-              const info = statusMap[status];
-              return (
-                <DropdownMenuCheckboxItem
-                  key={status}
-                  checked={statusFilters.includes(status)}
-                  onCheckedChange={(checked) => handleStatusFilterChange(status, checked)}
-                >
-                  {info.label}
-                </DropdownMenuCheckboxItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
+  if (allEnrollments.length === 0) {
+    return (
+      <div className="text-center p-10 bg-card rounded-lg shadow">
+        <p className="text-lg text-muted-foreground">Nenhuma inscrição encontrada.</p>
       </div>
+    );
+  }
 
-      <div className="rounded-md border overflow-x-auto">
+  return (
+    <div className="space-y-6">
+      <DataTableFilters
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        dateFilter={dateFilter}
+        onDateFilterChange={setDateFilter}
+        placeholder="Pesquisar por nome ou código do aluno..."
+        onClear={handleClearFilters}
+      />
+
+      <div className="overflow-x-auto border rounded-lg">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Código</TableHead>
               <TableHead>Nome</TableHead>
               <TableHead>Categoria</TableHead>
-              <TableHead>Preço</TableHead>
-              <TableHead>Pago</TableHead>
+              <TableHead>Valor Pago</TableHead>
+              <TableHead>Método</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="text-center">Docs</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredData.length > 0 ? (
-              filteredData.map((enrollment) => (
-                <TableRow key={enrollment.id}>
-                  <TableCell className="font-medium">{enrollment.student_code}</TableCell>
-                  <TableCell>{enrollment.full_name}</TableCell>
-                  <TableCell>{enrollment.category}</TableCell>
-                  <TableCell>{enrollment.total_price.toFixed(2)} MZN</TableCell>
-                  <TableCell>{enrollment.amount_paid.toFixed(2)} MZN</TableCell>
-                  <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
-                  <TableCell className="text-right space-x-2">
-                    {enrollment.payment_status !== 'approved' && (
-                      <Button
-                        variant="success"
-                        size="sm"
-                        onClick={() => handleUpdateStatus(enrollment, 'approved')}
-                        disabled={isUpdating === enrollment.id}
-                      >
-                        {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                      </Button>
-                    )}
-                    {enrollment.payment_status === 'pending' && (
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => handleUpdateStatus(enrollment, 'rejected')}
-                        disabled={isUpdating === enrollment.id}
-                      >
-                        {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
-                      </Button>
-                    )}
-                  </TableCell>
+            {filteredEnrollments.length === 0 ? (
+                <TableRow>
+                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                        Nenhuma inscrição corresponde aos filtros.
+                    </TableCell>
                 </TableRow>
-              ))
             ) : (
-              <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
-                  Nenhuma inscrição encontrada.
-                </TableCell>
-              </TableRow>
+                filteredEnrollments.map((enrollment) => (
+                    <TableRow key={enrollment.id}>
+                    <TableCell className="font-medium">{enrollment.student_code}</TableCell>
+                    <TableCell>{enrollment.full_name}</TableCell>
+                    <TableCell>Cat. {enrollment.category}</TableCell>
+                    <TableCell>{enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
+                    <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
+                    <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
+                    <TableCell className="text-center space-x-1 min-w-[120px]">
+                        {enrollment.id_document_url && (
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={() => handleDownloadFile(enrollment.id_document_url!, 'id_front')}
+                            title="Ver BI (Frente)"
+                        >
+                            <FileText className="h-4 w-4" />
+                        </Button>
+                        )}
+                        {enrollment.id_document_back_url && (
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={() => handleDownloadFile(enrollment.id_document_back_url!, 'id_back')}
+                            title="Ver BI (Verso)"
+                        >
+                            <FileText className="h-4 w-4" />
+                        </Button>
+                        )}
+                        {enrollment.payment_receipt_url && (
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={() => handleDownloadFile(enrollment.payment_receipt_url!, 'receipt')}
+                            title="Ver Comprovante"
+                        >
+                            <Eye className="h-4 w-4" />
+                        </Button>
+                        )}
+                    </TableCell>
+                    <TableCell className="text-right space-x-2 min-w-[200px]">
+                        
+                        {(enrollment.payment_status === 'pending' || enrollment.payment_status === 'review') && (
+                        <>
+                            <Button 
+                            className={cn("bg-success hover:bg-success/90 text-white")} 
+                            size="sm" 
+                            onClick={() => handleStatusUpdate(enrollment, 'approved')}
+                            disabled={isUpdating === enrollment.id}
+                            >
+                            {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                            Aprovar
+                            </Button>
+                            <Button 
+                            variant="destructive" 
+                            size="sm" 
+                            onClick={() => handleStatusUpdate(enrollment, 'rejected')}
+                            disabled={isUpdating === enrollment.id}
+                            >
+                            {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}
+                            Rejeitar
+                            </Button>
+                        </>
+                        )}
+                    </TableCell>
+                    </TableRow>
+                ))
             )}
           </TableBody>
         </Table>
