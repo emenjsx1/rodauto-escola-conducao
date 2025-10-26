@@ -1,91 +1,92 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    /* Cores Principais (Vermelho Mais Forte: #D32F2F) */
-    --primary: 355 65% 51%; /* #D32F2F */
-    --primary-hover: 355 60% 42%; /* #B71C1C */
-    --primary-light: 355 65% 60%; /* #E57373 */
-    --primary-foreground: 0 0% 100%; /* White */
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
 
-    /* Backgrounds e Textos */
-    --background: 0 0% 100%; /* White */
-    --foreground: 220 13% 25%; /* #424242 (Cinza Escuro) */
-    --muted: 0 0% 96%; /* #F5F5F5 (Cinza Claro) */
-    --muted-foreground: 0 0% 46%; /* #757575 (Cinza Suave) */
-
-    /* Bordas e Inputs */
-    --border: 0 0% 88%; /* #E0E0E0 (Cinza Médio) */
-    --input: 0 0% 88%;
-    --ring: 355 65% 51%; /* Primary */
-
-    /* Cards e Popovers */
     --card: 0 0% 100%;
-    --card-foreground: 220 13% 25%;
+    --card-foreground: 222.2 84% 4.9%;
+
     --popover: 0 0% 100%;
-    --popover-foreground: 220 13% 25%;
+    --popover-foreground: 222.2 84% 4.9%;
 
-    /* Cores de Status */
-    --success: 122 39% 63%; /* #4CAF50 (Verde Aprovado) */
-    --success-foreground: 0 0% 100%;
-    --destructive: 4 84% 59%; /* #F44336 (Vermelho Reprovado) */
-    --destructive-foreground: 0 0% 100%;
-    --warning: 36 100% 50%; /* #FF9800 (Laranja Pendente) */
-    --warning-foreground: 0 0% 100%;
-    --partial: 45 100% 50%; /* #FFC107 (Amarelo Parcial) */
-    --partial-foreground: 220 13% 25%;
+    --primary: 222.2 47.4% 11.2%;
+    --primary-foreground: 210 40% 98%;
 
-    /* Cores Especiais */
-    --whatsapp: 135 61% 53%; /* #25D366 */
-    --whatsapp-hover: 135 61% 48%; /* #20BA5A */
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
 
-    --radius: 0.625rem; /* 10px */
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
 
-    /* Sidebar (Ajustado para o novo esquema de cores) */
-    --sidebar-background: 0 0% 96%; /* F5F5F5 */
-    --sidebar-foreground: 220 13% 25%;
-    --sidebar-primary: 355 65% 51%; /* New Primary Red */
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 355 65% 51%; /* New Primary Red */
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 0 0% 88%;
-    --sidebar-ring: 355 65% 51%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+
+    --radius: 0.5rem;
+
+    --sidebar-background: 0 0% 98%;
+
+    --sidebar-foreground: 240 5.3% 26.1%;
+
+    --sidebar-primary: 240 5.9% 10%;
+
+    --sidebar-primary-foreground: 0 0% 98%;
+
+    --sidebar-accent: 240 4.8% 95.9%;
+
+    --sidebar-accent-foreground: 240 5.9% 10%;
+
+    --sidebar-border: 220 13% 91%;
+
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
-  /* Dark Mode (Mantido o esquema padrão, mas ajustando cores principais) */
   .dark {
-    --primary: 355 65% 51%;
-    --primary-hover: 355 60% 42%;
-    --primary-light: 355 65% 60%;
-    --primary-foreground: 0 0% 100%;
-
     --background: 222.2 84% 4.9%;
     --foreground: 210 40% 98%;
+
     --card: 222.2 84% 4.9%;
     --card-foreground: 210 40% 98%;
+
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
+
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
+
     --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215 20.2% 65.1%;
+
     --accent: 217.2 32.6% 17.5%;
     --accent-foreground: 210 40% 98%;
+
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
+
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 355 65% 51%; /* New Primary Red */
-    
-    --success: 122 39% 63%;
-    --warning: 36 100% 50%;
-    --partial: 45 100% 50%;
-    --whatsapp: 135 61% 53%;
-    --whatsapp-hover: 135 61% 48%;
+    --ring: 212.7 26.8% 83.9%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 }
 
@@ -95,17 +96,6 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans;
-  }
-  
-  /* Aplica Montserrat aos títulos */
-  h1, h2, h3, h4, h5, h6, .font-heading {
-    font-family: 'Montserrat', sans-serif;
+    @apply bg-background text-foreground;
   }
 }
-
-/* Tamanhos de Fonte (Ajuste via Tailwind classes) */
-/* h1: text-4xl/5xl/6xl font-bold */
-/* h2: text-3xl/4xl font-bold */
-/* h3: text-2xl/3xl font-semibold */
-/* h4: text-xl/2xl font-semibold */
