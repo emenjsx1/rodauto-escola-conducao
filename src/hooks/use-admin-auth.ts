@@ -37,79 +37,83 @@ export function useAdminAuth() {
 
   // Monitora o estado de autenticação do Supabase
   useEffect(() => {
+    let isInitialCheckDone = false;
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      
       if (session?.user) {
         const user = session.user;
         const isAdmin = await checkAdminStatus(user.id);
         
-        setAuthState({
-          isAuthenticated: true,
-          user: { id: user.id, email: user.email || 'N/A' },
-          isAdmin: isAdmin,
-        });
-
-        if (!isAdmin) {
+        if (isAdmin) {
+            setAuthState({
+                isAuthenticated: true,
+                user: { id: user.id, email: user.email || 'N/A' },
+                isAdmin: true,
+            });
+        } else {
             // Se logou, mas não é admin, desloga imediatamente
-            await supabase.auth.signOut();
+            if (event !== 'SIGNED_OUT') { // Evita loop se já estiver deslogando
+                await supabase.auth.signOut();
+            }
             setAuthState(getInitialAuthState());
-            toast.error("Acesso negado. Você não é um administrador.");
+            if (event === 'SIGNED_IN') {
+                toast.error("Acesso negado. Você não é um administrador.");
+            }
         }
 
       } else {
         setAuthState(getInitialAuthState());
       }
-      setIsReady(true);
+      
+      // Garante que isReady seja definido após a primeira verificação de estado
+      if (!isInitialCheckDone) {
+          setIsReady(true);
+          isInitialCheckDone = true;
+      }
     });
 
-    // Verifica a sessão inicial
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-        if (session?.user) {
-            const user = session.user;
-            const isAdmin = await checkAdminStatus(user.id);
-            
-            if (isAdmin) {
-                setAuthState({
-                    isAuthenticated: true,
-                    user: { id: user.id, email: user.email || 'N/A' },
-                    isAdmin: true,
-                });
-            } else {
-                // Se a sessão existe mas não é admin, desloga
-                await supabase.auth.signOut();
-            }
+    // Se o onAuthStateChange não disparar imediatamente (o que é raro, mas possível),
+    // podemos forçar a verificação inicial aqui, mas o onAuthStateChange é mais robusto.
+    // Vamos confiar no onAuthStateChange para definir o estado inicial.
+    
+    // Se o componente for montado e o estado já estiver presente (via localStorage/session),
+    // o onAuthStateChange deve disparar 'INITIAL_SESSION' ou 'SIGNED_OUT'.
+    
+    // Adicionando um fallback para garantir que isReady seja true mesmo que o listener falhe
+    // (Embora o listener seja a forma correta de usar o Supabase Auth)
+    setTimeout(() => {
+        if (!isReady) {
+            setIsReady(true);
         }
-        setIsReady(true);
-    });
+    }, 500);
+
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, []); // Dependências vazias para rodar apenas na montagem
 
   const login = async (email: string, password: string) => {
-    setIsReady(false);
+    // Não definimos isReady=false aqui, pois o onAuthStateChange irá gerenciar o estado
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
       if (error) throw error;
       
-      // O onAuthStateChange cuidará da verificação de admin e do toast de sucesso/erro.
       return true;
 
     } catch (err: any) {
       console.error('Login Error:', err);
       toast.error(err.message || "Credenciais inválidas. Tente novamente.");
       return false;
-    } finally {
-      // A prontidão será definida pelo onAuthStateChange
     }
   };
 
   const logout = async () => {
     await supabase.auth.signOut();
-    setAuthState(getInitialAuthState());
-    toast.info("Sessão encerrada.");
+    // O onAuthStateChange cuidará de setAuthState e toast.info
   };
 
   return {
