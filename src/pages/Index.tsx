@@ -11,14 +11,17 @@ const Index = () => {
       {/* 1. Hero Section */}
       <section 
         className={cn(
-          "relative h-[70vh] flex items-center justify-center text-center px-4 py-16 md:p-8", // Aumentei a altura e o padding vertical no mobile
+          "relative h-[70vh] flex items-center justify-center text-center px-4 py-16 md:p-8",
           "bg-gradient-to-br from-primary to-primary-light" // Gradiente Vermelho Rodauto
         )}
       >
-        {/* Imagem de Background Sutil (Simulada com classe customizada) */}
+        {/* Imagem de Background Sutil */}
         <div 
-          className="absolute inset-0 opacity-10 bg-cover bg-center" 
-          style={{ backgroundImage: "url('/placeholder.svg')" }} // Usando placeholder.svg para simular a imagem da estrada
+          className="absolute inset-0 bg-cover bg-center" 
+          style={{ 
+            backgroundImage: "url('/hero-background.png')",
+            opacity: 0.15, // Opacidade baixa para manter o vermelho dominante
+          }}
           aria-hidden="true"
         ></div>
         
