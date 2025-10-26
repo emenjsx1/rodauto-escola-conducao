@@ -13,6 +13,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format, addDays, isBefore } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Badge } from '@/components/ui/badge';
 
 interface EditStudentStatusProps {
   enrollment: EnrollmentData & { total_price: number; amount_paid: number; payment_option: 'total' | 'parcelas'; start_date: string | null };
