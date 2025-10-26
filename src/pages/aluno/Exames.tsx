@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { ExamRequest } from '@/types/enrollment'; // Importando o tipo centralizado
+import Layout from '@/components/Layout'; // Importando Layout
 
 const EXAM_TYPES = [
     { value: 'theoretical', label: 'Exame Teórico' },
@@ -54,6 +55,13 @@ interface RequestFormState {
     suggested_date: Date | undefined;
     message: string;
 }
+
+const navItems = [
+    { path: '/aluno/dashboard', label: 'Dashboard' },
+    { path: '/aluno/aulas', label: 'Aulas' },
+    { path: '/aluno/exames', label: 'Exames' },
+    { path: '/aluno/documentos', label: 'Documentos' },
+];
 
 const Exames: React.FC = () => {
     const { user } = useAuth();
@@ -139,180 +147,186 @@ const Exames: React.FC = () => {
     }
 
     if (!enrollment) {
-        return <div className="p-6 max-w-4xl mx-auto">Nenhuma inscrição encontrada.</div>;
+        return (
+            <Layout title="Aluno" navItems={navItems}>
+                <div className="p-6 max-w-4xl mx-auto">Nenhuma inscrição encontrada.</div>
+            </Layout>
+        );
     }
 
     return (
-        <div className="p-6 max-w-6xl mx-auto">
-            <h1 className="text-3xl font-bold mb-6">Gestão de Exames</h1>
+        <Layout title="Aluno" navItems={navItems}>
+            <div className="p-6 max-w-6xl mx-auto">
+                <h1 className="text-3xl font-bold mb-6">Gestão de Exames</h1>
 
-            {/* Status dos Exames */}
-            <Card className="mb-6 shadow-lg">
-                <CardHeader>
-                    <CardTitle>Status Atual</CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="flex justify-between items-center border-b pb-2">
-                        <span className="font-medium flex items-center"><FileText className="h-4 w-4 mr-2" /> Exame Teórico</span>
-                        {getStatusBadge(theoreticalExamStatus)}
-                    </div>
-                    <div className="flex justify-between items-center border-b pb-2">
-                        <span className="font-medium flex items-center"><FileText className="h-4 w-4 mr-2" /> Exame Prático</span>
-                        {getStatusBadge(practicalExamStatus)}
-                    </div>
-                </CardContent>
-            </Card>
+                {/* Status dos Exames */}
+                <Card className="mb-6 shadow-lg">
+                    <CardHeader>
+                        <CardTitle>Status Atual</CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex justify-between items-center border-b pb-2">
+                            <span className="font-medium flex items-center"><FileText className="h-4 w-4 mr-2" /> Exame Teórico</span>
+                            {getStatusBadge(theoreticalExamStatus)}
+                        </div>
+                        <div className="flex justify-between items-center border-b pb-2">
+                            <span className="font-medium flex items-center"><FileText className="h-4 w-4 mr-2" /> Exame Prático</span>
+                            {getStatusBadge(practicalExamStatus)}
+                        </div>
+                    </CardContent>
+                </Card>
 
-            {/* Solicitar Novo Exame */}
-            <Card className="mb-6 shadow-lg">
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle>Solicitar Exame</CardTitle>
-                    <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                        <DialogTrigger asChild>
-                            <Button disabled={availableExamTypes.length === 0}>
-                                <PlusCircle className="h-4 w-4 mr-2" /> Nova Solicitação
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[425px]">
-                            <DialogHeader>
-                                <DialogTitle>Solicitar Agendamento de Exame</DialogTitle>
-                                <DialogDescription>
-                                    Preencha os detalhes para solicitar o agendamento do seu próximo exame.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <div className="grid gap-4 py-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="exam_type">Tipo de Exame</Label>
-                                    <Select
-                                        value={formData.exam_type}
-                                        onValueChange={(value: 'theoretical' | 'practical') => setFormData(prev => ({ ...prev, exam_type: value }))}
-                                    >
-                                        <SelectTrigger id="exam_type">
-                                            <SelectValue placeholder="Selecione o tipo de exame" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {availableExamTypes.map(type => (
-                                                <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="suggested_date">Data Sugerida</Label>
-                                    <Popover>
-                                        <PopoverTrigger asChild>
-                                            <Button
-                                                variant={"outline"}
-                                                className={cn(
-                                                    "w-full justify-start text-left font-normal",
-                                                    !formData.suggested_date && "text-muted-foreground"
-                                                )}
-                                            >
-                                                {/* CORREÇÃO 15: CalendarIcon importado */}
-                                                <CalendarIcon className="mr-2 h-4 w-4" /> 
-                                                {formData.suggested_date ? format(formData.suggested_date, "PPP", { locale: ptBR }) : "Selecione a data sugerida"}
-                                            </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-auto p-0">
-                                            <Calendar
-                                                mode="single"
-                                                selected={formData.suggested_date}
-                                                onSelect={(date) => setFormData(prev => ({ ...prev, suggested_date: date }))}
-                                                initialFocus
-                                                locale={ptBR}
-                                                // Garante que a data mínima seja respeitada para o teórico
-                                                disabled={(date) => {
-                                                    if (formData.exam_type === 'theoretical' && minTheoreticalExamDate) {
-                                                        return isBefore(date, minTheoreticalExamDate);
-                                                    }
-                                                    return false;
-                                                }}
-                                            />
-                                        </PopoverContent>
-                                    </Popover>
-                                    {formData.exam_type === 'theoretical' && minTheoreticalExamDate && isTimeConstraintMet && (
-                                        <p className="text-xs text-muted-foreground mt-1">
-                                            O exame teórico só pode ser agendado a partir de {format(minTheoreticalExamDate, 'PPP', { locale: ptBR })} (30 dias após o início do curso).
-                                        </p>
-                                    )}
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="message">Mensagem (Opcional)</Label>
-                                    <Textarea
-                                        id="message"
-                                        value={formData.message}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-                                        placeholder="Ex: Prefiro horários da manhã."
-                                    />
-                                </div>
-                            </div>
-                            <DialogFooter>
-                                <Button onClick={handleRequestSubmit} disabled={isSubmitting || !formData.suggested_date}>
-                                    {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
-                                    Enviar Solicitação
+                {/* Solicitar Novo Exame */}
+                <Card className="mb-6 shadow-lg">
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <CardTitle>Solicitar Exame</CardTitle>
+                        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+                            <DialogTrigger asChild>
+                                <Button disabled={availableExamTypes.length === 0}>
+                                    <PlusCircle className="h-4 w-4 mr-2" /> Nova Solicitação
                                 </Button>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
-                </CardHeader>
-                <CardContent>
-                    {availableExamTypes.length === 0 ? (
-                        <p className="text-muted-foreground">
-                            Você já solicitou ou concluiu todos os exames disponíveis, ou ainda não cumpriu os requisitos (pagamento total, aulas mínimas, aprovação no teórico).
-                        </p>
-                    ) : (
-                        <p className="text-muted-foreground">
-                            Você pode solicitar o agendamento de: {availableExamTypes.map(t => t.label).join(' e ')}.
-                        </p>
-                    )}
-                </CardContent>
-            </Card>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[425px]">
+                                <DialogHeader>
+                                    <DialogTitle>Solicitar Agendamento de Exame</DialogTitle>
+                                    <DialogDescription>
+                                        Preencha os detalhes para solicitar o agendamento do seu próximo exame.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="exam_type">Tipo de Exame</Label>
+                                        <Select
+                                            value={formData.exam_type}
+                                            onValueChange={(value: 'theoretical' | 'practical') => setFormData(prev => ({ ...prev, exam_type: value }))}
+                                        >
+                                            <SelectTrigger id="exam_type">
+                                                <SelectValue placeholder="Selecione o tipo de exame" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {availableExamTypes.map(type => (
+                                                    <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
 
-            {/* Histórico de Solicitações */}
-            <Card className="shadow-lg">
-                <CardHeader>
-                    <CardTitle>Histórico de Solicitações</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {requests && requests.length > 0 ? (
-                        <div className="space-y-4">
-                            {requests.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map((request) => (
-                                <div key={request.id} className="border p-4 rounded-lg flex justify-between items-start">
-                                    <div>
-                                        <p className="font-semibold capitalize">
-                                            {request.exam_type === 'theoretical' ? 'Exame Teórico' : 'Exame Prático'}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            Solicitado em: {format(new Date(request.request_date), 'PPP', { locale: ptBR })}
-                                        </p>
-                                        {request.status === 'approved' && request.scheduled_date && (
-                                            <div className="mt-2 text-sm text-green-600 font-medium flex items-center">
-                                                <CalendarIcon className="h-4 w-4 mr-1" /> Agendado para: {format(new Date(request.scheduled_date), 'PPP', { locale: ptBR })} às {request.scheduled_time}
-                                            </div>
-                                        )}
-                                        {request.message && (
-                                            <div className="mt-2 text-xs text-gray-600 flex items-start">
-                                                <MessageSquare className="h-3 w-3 mr-1 mt-1 flex-shrink-0" /> Mensagem: {request.message}
-                                            </div>
-                                        )}
-                                        {request.admin_response && (
-                                            <div className="mt-2 text-xs text-gray-800 bg-gray-100 p-2 rounded">
-                                                Resposta Admin: {request.admin_response}
-                                            </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="suggested_date">Data Sugerida</Label>
+                                        <Popover>
+                                            <PopoverTrigger asChild>
+                                                <Button
+                                                    variant={"outline"}
+                                                    className={cn(
+                                                        "w-full justify-start text-left font-normal",
+                                                        !formData.suggested_date && "text-muted-foreground"
+                                                    )}
+                                                >
+                                                    {/* CORREÇÃO 15: CalendarIcon importado */}
+                                                    <CalendarIcon className="mr-2 h-4 w-4" /> 
+                                                    {formData.suggested_date ? format(formData.suggested_date, "PPP", { locale: ptBR }) : "Selecione a data sugerida"}
+                                                </Button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-0">
+                                                <Calendar
+                                                    mode="single"
+                                                    selected={formData.suggested_date}
+                                                    onSelect={(date) => setFormData(prev => ({ ...prev, suggested_date: date }))}
+                                                    initialFocus
+                                                    locale={ptBR}
+                                                    // Garante que a data mínima seja respeitada para o teórico
+                                                    disabled={(date) => {
+                                                        if (formData.exam_type === 'theoretical' && minTheoreticalExamDate) {
+                                                            return isBefore(date, minTheoreticalExamDate);
+                                                        }
+                                                        return false;
+                                                    }}
+                                                />
+                                            </PopoverContent>
+                                        </Popover>
+                                        {formData.exam_type === 'theoretical' && minTheoreticalExamDate && isTimeConstraintMet && (
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                O exame teórico só pode ser agendado a partir de {format(minTheoreticalExamDate, 'PPP', { locale: ptBR })} (30 dias após o início do curso).
+                                            </p>
                                         )}
                                     </div>
-                                    {getRequestStatusBadge(request.status)}
+
+                                    <div className="space-y-2">
+                                        <Label htmlFor="message">Mensagem (Opcional)</Label>
+                                        <Textarea
+                                            id="message"
+                                            value={formData.message}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                            placeholder="Ex: Prefiro horários da manhã."
+                                        />
+                                    </div>
                                 </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="text-muted-foreground">Nenhuma solicitação de exame encontrada.</p>
-                    )}
-                </CardContent>
-            </Card>
-        </div>
+                                <DialogFooter>
+                                    <Button onClick={handleRequestSubmit} disabled={isSubmitting || !formData.suggested_date}>
+                                        {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+                                        Enviar Solicitação
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </CardHeader>
+                    <CardContent>
+                        {availableExamTypes.length === 0 ? (
+                            <p className="text-muted-foreground">
+                                Você já solicitou ou concluiu todos os exames disponíveis, ou ainda não cumpriu os requisitos (pagamento total, aulas mínimas, aprovação no teórico).
+                            </p>
+                        ) : (
+                            <p className="text-muted-foreground">
+                                Você pode solicitar o agendamento de: {availableExamTypes.map(t => t.label).join(' e ')}.
+                            </p>
+                        )}
+                    </CardContent>
+                </Card>
+
+                {/* Histórico de Solicitações */}
+                <Card className="shadow-lg">
+                    <CardHeader>
+                        <CardTitle>Histórico de Solicitações</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        {requests && requests.length > 0 ? (
+                            <div className="space-y-4">
+                                {requests.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map((request) => (
+                                    <div key={request.id} className="border p-4 rounded-lg flex justify-between items-start">
+                                        <div>
+                                            <p className="font-semibold capitalize">
+                                                {request.exam_type === 'theoretical' ? 'Exame Teórico' : 'Exame Prático'}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">
+                                                Solicitado em: {format(new Date(request.request_date), 'PPP', { locale: ptBR })}
+                                            </p>
+                                            {request.status === 'approved' && request.scheduled_date && (
+                                                <div className="mt-2 text-sm text-green-600 font-medium flex items-center">
+                                                    <CalendarIcon className="h-4 w-4 mr-1" /> Agendado para: {format(new Date(request.scheduled_date), 'PPP', { locale: ptBR })} às {request.scheduled_time}
+                                                </div>
+                                            )}
+                                            {request.message && (
+                                                <div className="mt-2 text-xs text-gray-600 flex items-start">
+                                                    <MessageSquare className="h-3 w-3 mr-1 mt-1 flex-shrink-0" /> Mensagem: {request.message}
+                                                </div>
+                                            )}
+                                            {request.admin_response && (
+                                                <div className="mt-2 text-xs text-gray-800 bg-gray-100 p-2 rounded">
+                                                    Resposta Admin: {request.admin_response}
+                                                </div>
+                                            )}
+                                        </div>
+                                        {getRequestStatusBadge(request.status)}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-muted-foreground">Nenhuma solicitação de exame encontrada.</p>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+        </Layout>
     );
 };
 

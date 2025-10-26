@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { EnrollmentData } from '@/types/enrollment'; // Importando o tipo centralizado
+import Layout from '@/components/Layout'; // Importando Layout
 
 interface DocumentStatus {
     status: 'pending' | 'uploaded' | 'error';
@@ -18,6 +19,13 @@ interface DocumentState {
     back: DocumentStatus;
     receipt: DocumentStatus;
 }
+
+const navItems = [
+    { path: '/aluno/dashboard', label: 'Dashboard' },
+    { path: '/aluno/aulas', label: 'Aulas' },
+    { path: '/aluno/exames', label: 'Exames' },
+    { path: '/aluno/documentos', label: 'Documentos' },
+];
 
 const Documentos: React.FC = () => {
     const { user } = useAuth();
@@ -193,22 +201,24 @@ const Documentos: React.FC = () => {
     };
 
     return (
-        <div className="p-6 max-w-4xl mx-auto">
-            <h1 className="text-3xl font-bold mb-6">Meus Documentos</h1>
-            <p className="text-muted-foreground mb-8">Carregue os documentos necessários para a sua inscrição. Certifique-se de que os ficheiros estão legíveis.</p>
+        <Layout title="Aluno" navItems={navItems}>
+            <div className="p-6 max-w-4xl mx-auto">
+                <h1 className="text-3xl font-bold mb-6">Meus Documentos</h1>
+                <p className="text-muted-foreground mb-8">Carregue os documentos necessários para a sua inscrição. Certifique-se de que os ficheiros estão legíveis.</p>
 
-            {isLoading ? (
-                <div className="flex justify-center items-center h-40">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-            ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {renderDocumentCard('BI/Cédula (Frente)', 'front', documentState.front)}
-                    {renderDocumentCard('BI/Cédula (Verso)', 'back', documentState.back)}
-                    {renderDocumentCard('Comprovativo de Pagamento', 'receipt', documentState.receipt)}
-                </div>
-            )}
-        </div>
+                {isLoading ? (
+                    <div className="flex justify-center items-center h-40">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {renderDocumentCard('BI/Cédula (Frente)', 'front', documentState.front)}
+                        {renderDocumentCard('BI/Cédula (Verso)', 'back', documentState.back)}
+                        {renderDocumentCard('Comprovativo de Pagamento', 'receipt', documentState.receipt)}
+                    </div>
+                )}
+            </div>
+        </Layout>
     );
 };
 
