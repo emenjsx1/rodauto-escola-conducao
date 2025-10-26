@@ -28,7 +28,7 @@ interface Step2DocumentosProps {
 }
 
 const Step2Documentos: React.FC<Step2DocumentosProps> = ({ studentData, onBack, onComplete }) => {
-  const { register, formState: { errors }, watch, setValue, trigger } = useFormContext<InscricaoFormData>();
+  const { formState: { errors }, watch, setValue, trigger } = useFormContext<InscricaoFormData>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const watchedIdDocumentFront = watch('idDocumentFront');
