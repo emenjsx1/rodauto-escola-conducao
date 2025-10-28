@@ -7,6 +7,7 @@ import { Phone, Mail, MapPin, Clock, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
 const WHATSAPP_NUMBER = '855253617'; // Número de destino em Moçambique (85)
+const WEBHOOK_URL = 'https://n8n.ejss.space/webhook/rodauto';
 
 const Contactos = () => {
   const [nome, setNome] = useState('');
@@ -15,34 +16,60 @@ const Contactos = () => {
   const [mensagem, setMensagem] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-
+    
     if (!nome || !telefone || !mensagem) {
         toast.error("Por favor, preencha o nome, telefone e a mensagem.");
-        setIsSubmitting(false);
         return;
     }
 
-    // 1. Formatar a mensagem
+    setIsSubmitting(true);
+
+    const formData = {
+        nome,
+        email,
+        telefone,
+        mensagem,
+        timestamp: new Date().toISOString(),
+        source: 'Rodauto Website Contact Form',
+    };
+
+    // 1. Enviar dados para o Webhook
+    try {
+        await fetch(WEBHOOK_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData),
+        });
+        // Não verificamos o status da resposta do webhook, apenas garantimos que a requisição foi enviada.
+        console.log('Dados enviados para o webhook com sucesso.');
+    } catch (error) {
+        console.error('Erro ao enviar dados para o webhook:', error);
+        // Continuamos o processo mesmo se o webhook falhar
+        toast.warning("Falha ao registrar o contato no sistema externo, mas continuaremos para o WhatsApp.");
+    }
+
+    // 2. Formatar a mensagem para WhatsApp
     const formattedMessage = `*Nova Mensagem de Contato (Site Rodauto)*\n\n` +
                              `Nome: ${nome}\n` +
                              `Telefone: ${telefone}\n` +
                              `Email: ${email || 'N/A'}\n\n` +
                              `Mensagem:\n${mensagem}`;
 
-    // 2. Codificar a mensagem para URL
+    // 3. Codificar a mensagem para URL
     const encodedMessage = encodeURIComponent(formattedMessage);
     
-    // 3. Construir a URL do WhatsApp (usando o formato internacional +258)
+    // 4. Construir a URL do WhatsApp (usando o formato internacional +258)
     const whatsappUrl = `https://wa.me/258${WHATSAPP_NUMBER}?text=${encodedMessage}`;
 
-    // 4. Abrir em nova aba
+    // 5. Abrir em nova aba
     window.open(whatsappUrl, '_blank');
     
-    // 5. Limpar formulário e finalizar
-    toast.success("Redirecionando para o WhatsApp...");
+    // 6. Limpar formulário e finalizar
+    toast.success("Contato registrado e redirecionando para o WhatsApp...");
     setNome('');
     setEmail('');
     setTelefone('');
