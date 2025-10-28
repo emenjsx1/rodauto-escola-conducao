@@ -26,8 +26,27 @@ const Contactos = () => {
   
   const { isSubmitting, isSuccess, submitForm } = useContactForm();
 
+  const formatPhoneNumber = (phone: string): string => {
+    // Remove todos os caracteres não numéricos
+    const cleaned = phone.replace(/\D/g, '');
+    
+    // Verifica se já começa com '258'
+    if (cleaned.startsWith('258')) {
+      return cleaned;
+    }
+    
+    // Adiciona '258' se não estiver presente
+    return `258${cleaned}`;
+  };
+
   const onSubmit = async (data: ContactFormData) => {
-    const success = await submitForm(data);
+    // Formata o telefone antes de enviar
+    const formattedData = {
+      ...data,
+      telefone: formatPhoneNumber(data.telefone),
+    };
+    
+    const success = await submitForm(formattedData);
     if (success) {
       reset();
     }
@@ -67,7 +86,7 @@ const Contactos = () => {
               </div>
               
               <div className="space-y-2">
-                <Input placeholder="Telefone" {...register('telefone')} disabled={isSubmitting} />
+                <Input placeholder="Telefone (Ex: 84xxxxxxx)" {...register('telefone')} disabled={isSubmitting} />
                 {errors.telefone && <p className="text-sm text-destructive">{errors.telefone.message}</p>}
               </div>
               
