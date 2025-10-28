@@ -73,27 +73,10 @@ export function useAdminAuth() {
       }
     });
 
-    // Se o onAuthStateChange não disparar imediatamente (o que é raro, mas possível),
-    // podemos forçar a verificação inicial aqui, mas o onAuthStateChange é mais robusto.
-    // Vamos confiar no onAuthStateChange para definir o estado inicial.
-    
-    // Se o componente for montado e o estado já estiver presente (via localStorage/session),
-    // o onAuthStateChange deve disparar 'INITIAL_SESSION' ou 'SIGNED_OUT'.
-    
-    // Adicionando um fallback para garantir que isReady seja true mesmo que o listener falhe
-    // (Embora o listener seja a forma correta de usar o Supabase Auth)
-    setTimeout(() => {
-        if (!isReady) {
-            setIsReady(true);
-        }
-    }, 500);
-
-
     return () => subscription.unsubscribe();
   }, []); // Dependências vazias para rodar apenas na montagem
 
   const login = async (email: string, password: string) => {
-    // Não definimos isReady=false aqui, pois o onAuthStateChange irá gerenciar o estado
     try {
       const { error } = await supabase.auth.signInWithPassword({
         email,
