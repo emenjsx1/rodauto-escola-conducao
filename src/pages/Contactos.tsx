@@ -1,11 +1,55 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Phone, Mail, MapPin, Clock } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, Send } from 'lucide-react';
+import { toast } from 'sonner';
+
+const WHATSAPP_NUMBER = '855253617'; // Número de destino em Moçambique (85)
 
 const Contactos = () => {
+  const [nome, setNome] = useState('');
+  const [email, setEmail] = useState('');
+  const [telefone, setTelefone] = useState('');
+  const [mensagem, setMensagem] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+
+    if (!nome || !telefone || !mensagem) {
+        toast.error("Por favor, preencha o nome, telefone e a mensagem.");
+        setIsSubmitting(false);
+        return;
+    }
+
+    // 1. Formatar a mensagem
+    const formattedMessage = `*Nova Mensagem de Contato (Site Rodauto)*\n\n` +
+                             `Nome: ${nome}\n` +
+                             `Telefone: ${telefone}\n` +
+                             `Email: ${email || 'N/A'}\n\n` +
+                             `Mensagem:\n${mensagem}`;
+
+    // 2. Codificar a mensagem para URL
+    const encodedMessage = encodeURIComponent(formattedMessage);
+    
+    // 3. Construir a URL do WhatsApp (usando o formato internacional +258)
+    const whatsappUrl = `https://wa.me/258${WHATSAPP_NUMBER}?text=${encodedMessage}`;
+
+    // 4. Abrir em nova aba
+    window.open(whatsappUrl, '_blank');
+    
+    // 5. Limpar formulário e finalizar
+    toast.success("Redirecionando para o WhatsApp...");
+    setNome('');
+    setEmail('');
+    setTelefone('');
+    setMensagem('');
+    setIsSubmitting(false);
+  };
+
   return (
     <div className="container mx-auto py-12 px-4">
       <h1 className="text-4xl font-bold mb-4 text-primary">Entre em Contacto</h1>
@@ -25,15 +69,43 @@ const Contactos = () => {
         {/* Formulário de Contato */}
         <Card className="lg:col-span-2 p-6 shadow-lg">
           <CardHeader className="p-0 mb-6">
-            <CardTitle className="text-2xl">Envie-nos uma Mensagem</CardTitle>
+            <CardTitle className="text-2xl">Envie-nos uma Mensagem via WhatsApp</CardTitle>
+            <p className="text-sm text-muted-foreground">Preencha os campos e clique em enviar para iniciar uma conversa no WhatsApp.</p>
           </CardHeader>
           <CardContent className="p-0">
-            <form className="space-y-4">
-              <Input placeholder="Nome completo" required />
-              <Input type="email" placeholder="Email" required />
-              <Input placeholder="Telefone" required />
-              <Textarea placeholder="Sua mensagem..." rows={5} required />
-              <Button type="submit" className="w-full">Enviar Mensagem</Button>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Input 
+                placeholder="Nome completo" 
+                required 
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <Input 
+                type="email" 
+                placeholder="Email (Opcional)" 
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <Input 
+                placeholder="Telefone/WhatsApp (Obrigatório)" 
+                required 
+                value={telefone}
+                onChange={(e) => setTelefone(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <Textarea 
+                placeholder="Sua mensagem..." 
+                rows={5} 
+                required 
+                value={mensagem}
+                onChange={(e) => setMensagem(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <Button type="submit" className="w-full bg-whatsapp hover:bg-whatsapp-hover" disabled={isSubmitting}>
+                <Send className="h-4 w-4 mr-2" /> Enviar Mensagem via WhatsApp
+              </Button>
             </form>
           </CardContent>
         </Card>
