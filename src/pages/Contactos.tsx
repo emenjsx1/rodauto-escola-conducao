@@ -3,9 +3,36 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Phone, Mail, MapPin, Clock } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, Loader2, Send } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useContactForm } from '@/hooks/use-contact-form';
+
+// Esquema de validação
+const ContactSchema = z.object({
+  nome: z.string().min(3, 'Nome é obrigatório.'),
+  email: z.string().email('Email inválido.'),
+  telefone: z.string().min(8, 'Telefone é obrigatório.'),
+  mensagem: z.string().min(10, 'A mensagem deve ter pelo menos 10 caracteres.'),
+});
+
+type ContactFormData = z.infer<typeof ContactSchema>;
 
 const Contactos = () => {
+  const { register, handleSubmit, formState: { errors }, reset } = useForm<ContactFormData>({
+    resolver: zodResolver(ContactSchema),
+  });
+  
+  const { isSubmitting, isSuccess, submitForm } = useContactForm();
+
+  const onSubmit = async (data: ContactFormData) => {
+    const success = await submitForm(data);
+    if (success) {
+      reset();
+    }
+  };
+
   return (
     <div className="container mx-auto py-12 px-4">
       <h1 className="text-4xl font-bold mb-4 text-primary">Entre em Contacto</h1>
@@ -28,12 +55,31 @@ const Contactos = () => {
             <CardTitle className="text-2xl">Envie-nos uma Mensagem</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <form className="space-y-4">
-              <Input placeholder="Nome completo" required />
-              <Input type="email" placeholder="Email" required />
-              <Input placeholder="Telefone" required />
-              <Textarea placeholder="Sua mensagem..." rows={5} required />
-              <Button type="submit" className="w-full">Enviar Mensagem</Button>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div className="space-y-2">
+                <Input placeholder="Nome completo" {...register('nome')} disabled={isSubmitting} />
+                {errors.nome && <p className="text-sm text-destructive">{errors.nome.message}</p>}
+              </div>
+              
+              <div className="space-y-2">
+                <Input type="email" placeholder="Email" {...register('email')} disabled={isSubmitting} />
+                {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+              </div>
+              
+              <div className="space-y-2">
+                <Input placeholder="Telefone" {...register('telefone')} disabled={isSubmitting} />
+                {errors.telefone && <p className="text-sm text-destructive">{errors.telefone.message}</p>}
+              </div>
+              
+              <div className="space-y-2">
+                <Textarea placeholder="Sua mensagem..." rows={5} {...register('mensagem')} disabled={isSubmitting} />
+                {errors.mensagem && <p className="text-sm text-destructive">{errors.mensagem.message}</p>}
+              </div>
+              
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+                {isSubmitting ? 'A Enviar...' : 'Enviar Mensagem'}
+              </Button>
             </form>
           </CardContent>
         </Card>
