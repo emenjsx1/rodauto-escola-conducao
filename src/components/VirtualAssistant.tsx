@@ -69,8 +69,16 @@ const VirtualAssistant: React.FC = () => {
             
             const data = await response.json();
             
-            // Assumindo que o n8n retorna a resposta do AI no campo 'response'
-            return data.response || "Desculpe, o agente de IA não conseguiu gerar uma resposta.";
+            // LOGGING PARA DEBUG
+            console.log('AI Webhook Response Data:', data);
+            
+            // Verifica se 'response' existe e não está vazio
+            if (data.response && typeof data.response === 'string' && data.response.trim().length > 0) {
+                return data.response;
+            }
+            
+            // Fallback se a resposta for um objeto vazio ou não tiver o campo 'response'
+            return "Desculpe, o agente de IA não conseguiu gerar uma resposta.";
 
         } catch (error) {
             console.error('Error communicating with AI Webhook:', error);
