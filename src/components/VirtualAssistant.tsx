@@ -72,12 +72,27 @@ const VirtualAssistant: React.FC = () => {
             // LOGGING PARA DEBUG
             console.log('AI Webhook Response Data:', data);
             
-            // Verifica se 'response' existe e não está vazio
+            let botResponseText = '';
+
+            // 1. Tenta extrair de campos comuns (response, text, output)
             if (data.response && typeof data.response === 'string' && data.response.trim().length > 0) {
-                return data.response;
+                botResponseText = data.response;
+            } else if (data.text && typeof data.text === 'string' && data.text.trim().length > 0) {
+                botResponseText = data.text;
+            } else if (data.output && typeof data.output === 'string' && data.output.trim().length > 0) {
+                botResponseText = data.output;
             }
             
-            // Fallback se a resposta for um objeto vazio ou não tiver o campo 'response'
+            // 2. Se a resposta for um objeto aninhado (comum em outputs de LLM)
+            if (!botResponseText && data.json && data.json.ai_response) {
+                botResponseText = data.json.ai_response;
+            }
+            
+            if (botResponseText) {
+                return botResponseText;
+            }
+            
+            // Fallback
             return "Desculpe, o agente de IA não conseguiu gerar uma resposta.";
 
         } catch (error) {
