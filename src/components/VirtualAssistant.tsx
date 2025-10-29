@@ -9,12 +9,21 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 
 // URL do Webhook do n8n para o agente de IA
 const N8N_AI_WEBHOOK_URL = 'https://n8n.ejss.space/webhook/c2e91813-2bd8-4878-9e84-eff0b742a725';
+const SESSION_STORAGE_KEY = 'rodauto_ai_session_id';
 
 interface Message {
     id: number;
     text: string;
     sender: 'user' | 'bot';
 }
+
+// Função simples para gerar um UUID (mock)
+const generateUUID = () => {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+        const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+    });
+};
 
 const VirtualAssistant: React.FC = () => {
     const [isOpen, setIsOpen] = useState(false);
@@ -23,6 +32,15 @@ const VirtualAssistant: React.FC = () => {
     ]);
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
+    const [sessionId, setSessionId] = useState<string>(() => {
+        // Inicializa ou recupera o sessionId
+        let id = localStorage.getItem(SESSION_STORAGE_KEY);
+        if (!id) {
+            id = generateUUID();
+            localStorage.setItem(SESSION_STORAGE_KEY, id);
+        }
+        return id;
+    });
     const scrollRef = useRef<HTMLDivElement>(null);
 
     // Scroll para o final da conversa
@@ -32,14 +50,17 @@ const VirtualAssistant: React.FC = () => {
         }
     }, [messages, isTyping]);
 
-    const getAiResponse = async (query: string): Promise<string> => {
+    const getAiResponse = async (query: string, currentSessionId: string): Promise<string> => {
         try {
             const response = await fetch(N8N_AI_WEBHOOK_URL, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ query }),
+                body: JSON.stringify({ 
+                    query,
+                    sessionId: currentSessionId, // Enviando o ID da sessão
+                }),
             });
 
             if (!response.ok) {
@@ -69,7 +90,8 @@ const VirtualAssistant: React.FC = () => {
         
         setIsTyping(true);
         
-        const botResponseText = await getAiResponse(userQuery);
+        // Passa o sessionId para a função de resposta
+        const botResponseText = await getAiResponse(userQuery, sessionId);
         
         const botMessage: Message = { id: Date.now() + 1, text: botResponseText, sender: 'bot' };
         setMessages(prev => [...prev, botMessage]);
