@@ -7,7 +7,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { toast } from 'sonner';
 
 // URL do Webhook do n8n para o agente de IA
-const N8N_AI_WEBHOOK_URL = 'https://n8n.ejss.space/webhook/rodauto-ai'; // Usando um endpoint diferente para evitar conflito com o formulário de contato
+const N8N_AI_WEBHOOK_URL = 'https://n8n.ejss.space/webhook/c2e91813-2bd8-4878-9e84-eff0b742a725';
 
 interface Message {
     id: number;
