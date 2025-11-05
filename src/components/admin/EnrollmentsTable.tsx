@@ -9,6 +9,7 @@ import { format, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import DataTableFilters from './DataTableFilters';
 import { sendNotificationEmail } from '@/integrations/supabase/functions'; // Importando a função de e-mail
+import { sendPushcutNotification } from '@/utils/pushcut'; // Importando a função Pushcut
 
 interface Enrollment {
   id: string;
@@ -120,15 +121,36 @@ const EnrollmentsTable: React.FC = () => {
               subject: `RODAUTO: Pagamento Aprovado - Código ${enrollment.student_code}`,
               body: `Olá ${enrollment.full_name},\n\nO seu pagamento foi aprovado com sucesso! Você já pode aceder ao Portal do Aluno (${window.location.origin}/aluno) para começar a agendar suas aulas e acompanhar seu progresso. Seu código de estudante é: ${enrollment.student_code}.`,
           });
+          
+          // 2. Envio de Notificação Pushcut (para o administrador)
+          await sendPushcutNotification({
+              title: "✅ Pagamento Aprovado",
+              text: `Aluno ${enrollment.student_code} (${enrollment.full_name}) teve o pagamento aprovado.`,
+              json: {
+                  enrollment_id: enrollment.id,
+                  student_code: enrollment.student_code,
+              }
+          });
+          
       } else if (newStatus === 'rejected') {
           await sendNotificationEmail({
               to: enrollment.email,
               subject: `RODAUTO: Pagamento Rejeitado - Código ${enrollment.student_code}`,
               body: `Olá ${enrollment.full_name},\n\nO seu comprovante de pagamento foi rejeitado. Por favor, entre em contato com a secretaria da Rodauto para resolver a situação.`,
           });
+          
+          // 2. Envio de Notificação Pushcut (para o administrador)
+          await sendPushcutNotification({
+              title: "❌ Pagamento Rejeitado",
+              text: `Aluno ${enrollment.student_code} (${enrollment.full_name}) teve o pagamento rejeitado.`,
+              json: {
+                  enrollment_id: enrollment.id,
+                  student_code: enrollment.student_code,
+              }
+          });
       }
 
-      // 2. Atualiza o estado local (allEnrollments)
+      // 3. Atualiza o estado local (allEnrollments)
       setAllEnrollments(prev => 
         prev.map(e => e.id === enrollment.id ? { 
           ...e, 
