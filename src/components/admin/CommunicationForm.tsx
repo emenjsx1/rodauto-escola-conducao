@@ -6,21 +6,24 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Send, Search, Info } from 'lucide-react';
+import { Loader2, Send, Search, Info, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { sendNotificationEmail } from '@/integrations/supabase/functions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { EMAIL_TEMPLATES, getTemplateContent } from '@/lib/email-templates';
 
 // Esquema de validação
 const CommunicationSchema = z.object({
   studentCode: z.string().min(5, 'O código do estudante é obrigatório.'),
   subject: z.string().min(5, 'O assunto é obrigatório.'),
   message: z.string().min(10, 'A mensagem é obrigatória.'),
+  templateId: z.string().optional(), // Novo campo para o template
 });
 
 type CommunicationFormData = z.infer<typeof CommunicationSchema>;
 
-interface StudentDetails {
+export interface StudentDetails {
     id: string;
     full_name: string;
     email: string;
@@ -36,10 +39,12 @@ const CommunicationForm: React.FC = () => {
         studentCode: '',
         subject: '',
         message: '',
+        templateId: 'general_communication',
     }
   });
 
   const watchedStudentCode = watch('studentCode');
+  const watchedTemplateId = watch('templateId');
   const [studentDetails, setStudentDetails] = useState<StudentDetails | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -54,7 +59,7 @@ const CommunicationForm: React.FC = () => {
     try {
         const { data, error } = await supabase
             .from('enrollments')
-            .select('id, full_name, email, payment_option, total_price, amount_paid')
+            .select('id, full_name, email, payment_option, total_price, amount_paid, student_code')
             .eq('student_code', code)
             .single();
 
@@ -83,37 +88,20 @@ const CommunicationForm: React.FC = () => {
     }, 500);
     return () => clearTimeout(handler);
   }, [watchedStudentCode]);
-
-  // Função para preencher o template de alerta de 2ª parcela
-  const handleFillPaymentAlert = () => {
-    if (!studentDetails || studentDetails.payment_option !== 'parcelas' || studentDetails.amount_paid >= studentDetails.total_price) {
-        toast.warning("Este aluno não tem uma 2ª parcela pendente.");
-        return;
+  
+  // Efeito para preencher o template quando o aluno ou o templateId muda
+  useEffect(() => {
+    if (studentDetails && watchedTemplateId && watchedTemplateId !== 'general_communication') {
+        const { subject, message } = getTemplateContent(watchedTemplateId, studentDetails);
+        setValue('subject', subject);
+        setValue('message', message);
+    } else if (watchedTemplateId === 'general_communication') {
+        // Limpa se for comunicação geral
+        setValue('subject', '');
+        setValue('message', '');
     }
-    
-    const remaining = studentDetails.total_price - studentDetails.amount_paid;
-    
-    const subject = `🚨 Lembrete: 2ª Parcela do Curso Rodauto Pendente`;
-    const message = `
-Olá ${studentDetails.full_name.split(' ')[0]},
+  }, [watchedTemplateId, studentDetails, setValue]);
 
-Esperamos que esteja a desfrutar das suas aulas!
-
-Gostaríamos de lembrar que a 2ª parcela do seu curso (${remaining.toLocaleString('pt-MZ')} MZN) está pendente.
-
-Para evitar interrupções no seu progresso (especialmente no agendamento de aulas práticas e exames), por favor, finalize o pagamento o mais breve possível.
-
-Você pode enviar o comprovante através do Portal do Aluno: ${window.location.origin}/aluno
-
-Se já efetuou o pagamento, por favor, ignore esta mensagem.
-
-Atenciosamente,
-Equipe Rodauto
-    `.trim();
-    
-    setValue('subject', subject);
-    setValue('message', message);
-  };
 
   const onSubmit = async (data: CommunicationFormData) => {
     if (!studentDetails) {
@@ -132,8 +120,14 @@ Equipe Rodauto
 
         if (success) {
             toast.success(`E-mail enviado com sucesso para ${studentDetails.full_name}!`);
-            reset({ studentCode: data.studentCode }); // Mantém o código, limpa o resto
-            setStudentDetails(null);
+            // Limpa o formulário, mantendo o código do aluno para facilitar envios múltiplos
+            reset({ 
+                studentCode: data.studentCode,
+                subject: '',
+                message: '',
+                templateId: 'general_communication',
+            }); 
+            setStudentDetails(null); // Força a re-busca se o código for alterado
         } else {
             toast.error("Falha ao enviar o e-mail. Verifique a Edge Function.");
         }
@@ -178,9 +172,6 @@ Equipe Rodauto
                     <p className="text-sm text-warning flex items-center">
                         <Info className="h-4 w-4 mr-1" /> Pagamento Parcial Pendente: {(studentDetails.total_price - studentDetails.amount_paid).toLocaleString('pt-MZ')} MZN
                     </p>
-                    <Button type="button" variant="outline" size="sm" onClick={handleFillPaymentAlert} className="mt-2">
-                        Preencher Alerta de 2ª Parcela
-                    </Button>
                 </div>
             )}
         </div>
@@ -192,8 +183,35 @@ Equipe Rodauto
             <p>Nenhum aluno encontrado com este código.</p>
         </div>
       )}
-
+      
+      {/* Template Selector */}
       <div className="space-y-2 pt-4 border-t">
+        <Label htmlFor="templateId" className="flex items-center font-semibold">
+            <Mail className="h-4 w-4 mr-2" /> Selecionar Template
+        </Label>
+        <Select
+            value={watchedTemplateId}
+            onValueChange={(value) => setValue('templateId', value, { shouldValidate: false })}
+            disabled={isSubmitting || !studentDetails}
+        >
+            <SelectTrigger>
+                <SelectValue placeholder="Selecione um template de comunicação" />
+            </SelectTrigger>
+            <SelectContent>
+                {EMAIL_TEMPLATES.map(t => {
+                    // Desabilita o template de 2ª parcela se o aluno não tiver pagamento parcial pendente
+                    const isDisabled = t.requiresPartialPayment && !isPaymentPartialAndPending;
+                    return (
+                        <SelectItem key={t.id} value={t.id} disabled={isDisabled}>
+                            {t.label} {isDisabled && '(Não Aplicável)'}
+                        </SelectItem>
+                    );
+                })}
+            </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
         <Label htmlFor="subject">Assunto do E-mail</Label>
         <Input 
           id="subject" 
