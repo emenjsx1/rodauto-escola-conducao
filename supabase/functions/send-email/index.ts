@@ -38,13 +38,21 @@ serve(async (req) => {
     }
 
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-    
+    const RESEND_TEST_EMAIL = Deno.env.get('RESEND_TEST_EMAIL'); // Novo: E-mail de teste
+
     if (!RESEND_API_KEY) {
         console.error('RESEND_API_KEY is not set in Supabase secrets.');
         return new Response(
             JSON.stringify({ error: 'Email service not configured (RESEND_API_KEY missing).' }),
             { status: 400, headers: corsHeaders }
         );
+    }
+
+    // Determina o destinatário final
+    const finalRecipient = RESEND_TEST_EMAIL || to;
+    
+    if (RESEND_TEST_EMAIL) {
+        console.warn(`[TEST MODE] Overriding recipient '${to}' with test email: ${RESEND_TEST_EMAIL}`);
     }
 
     // Usamos HTML e substituímos quebras de linha por <br> para formatação básica
@@ -58,9 +66,8 @@ serve(async (req) => {
         },
         body: JSON.stringify({
             // IMPORTANTE: Substitua 'onboarding@resend.dev' pelo seu endereço de e-mail verificado na Resend.
-            // Se você não tem um domínio verificado, use um endereço de e-mail que você possa verificar.
             from: 'Rodauto <onboarding@resend.dev>', 
-            to: [to],
+            to: [finalRecipient], // Usando o destinatário final
             subject: subject,
             html: htmlBody,
         }),
@@ -76,10 +83,10 @@ serve(async (req) => {
         );
     }
     
-    console.log(`[EMAIL SENT] Subject: ${subject}`);
+    console.log(`[EMAIL SENT] Subject: ${subject} to ${finalRecipient}`);
     
     return new Response(
-      JSON.stringify({ message: 'Email sent successfully', to, subject }),
+      JSON.stringify({ message: 'Email sent successfully', to: finalRecipient, subject }),
       {
         status: 200,
         headers: corsHeaders,
