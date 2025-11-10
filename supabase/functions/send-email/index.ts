@@ -1,5 +1,4 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
-// import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0' // Não é necessário para Resend
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,10 +13,22 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
   
+  let payload;
   try {
-    const { to, subject, body } = await req.json();
+    // Tenta ler o corpo da requisição
+    payload = await req.json();
+  } catch (e) {
+    console.error('Failed to parse request body:', e);
+    return new Response(
+      JSON.stringify({ error: 'Invalid JSON body received.' }),
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  try {
+    const { to, subject, body } = payload;
     
-    console.log(`[PAYLOAD RECEIVED] To: ${to}, Subject: ${subject.substring(0, 30)}...`);
+    console.log(`[PAYLOAD RECEIVED] To: ${to}, Subject: ${subject?.substring(0, 30)}...`);
 
     if (!to || !subject || !body) {
       return new Response(JSON.stringify({ error: 'Missing required fields: to, subject, body' }), {
@@ -75,6 +86,7 @@ serve(async (req) => {
     )
   } catch (error) {
     console.error('Error processing email request:', error);
+    // Garante que o erro seja retornado como JSON no status 500
     return new Response(
       JSON.stringify({ error: error.message || 'Failed to process email request.' }),
       {
