@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Menu, X, DollarSign, Users, HelpCircle, BookOpen, FileText, Loader2, Calendar, Send } from 'lucide-react';
+import { LogOut, LayoutDashboard, Menu, X, DollarSign, Users, HelpCircle, BookOpen, FileText, Loader2, Calendar, Send, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
@@ -20,6 +20,7 @@ const adminNavItems = [
   { href: '/admin/classes-manager', label: 'Gestor de Aulas', icon: Calendar },
   { href: '/admin/exam-requests', label: 'Pedidos de Exame', icon: Send },
   { href: '/admin/financeiro', label: 'Financeiro', icon: DollarSign },
+  { href: '/admin/comunicacao', label: 'Comunicação', icon: Mail }, // NOVO ITEM
   { href: '/admin/quiz-manager', label: 'Gestor de Quiz', icon: HelpCircle },
   { href: '/admin/courses-manager', label: 'Gestor de Cursos', icon: BookOpen },
 ];

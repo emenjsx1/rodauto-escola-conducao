@@ -12,6 +12,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Info } from 'lucide-react';
 import { useCourses } from '@/hooks/use-courses';
+import { sendNotificationEmail } from '@/integrations/supabase/functions'; // Importando a função de e-mail
 
 // Definindo o esquema completo do formulário
 const InscricaoSchema = Step1Schema.extend({
@@ -144,7 +145,39 @@ const InscricaoForm: React.FC = () => {
 
       if (error) throw error;
 
-      // 2. Armazenar dados temporários para os próximos Steps
+      // 2. Enviar E-mail de Confirmação de Inscrição
+      const confirmationBody = `
+Olá ${data.nome.split(' ')[0]},
+
+Obrigado por se inscrever na Rodauto! Sua inscrição inicial foi registrada com sucesso.
+
+Detalhes da Inscrição:
+- Código de Estudante: ${insertedData.student_code}
+- Categoria: ${data.categoria}
+- Valor Total: ${price.toLocaleString('pt-MZ')} MZN
+
+Próximos Passos (Obrigatório):
+1. Finalize sua inscrição enviando os documentos e o comprovante de pagamento.
+2. Clique no link abaixo para continuar de onde parou:
+   ${window.location.origin}/inscricao?step=2
+
+Se você já enviou os documentos e comprovante, pode acompanhar o status da sua inscrição aqui:
+${window.location.origin}/resultados
+
+Guarde o seu Código de Estudante: ${insertedData.student_code}
+
+Atenciosamente,
+Equipe Rodauto
+      `.trim();
+      
+      await sendNotificationEmail({
+          to: data.email,
+          subject: `🎉 RODAUTO: Inscrição Registrada - Código ${insertedData.student_code}`,
+          body: confirmationBody,
+      });
+
+
+      // 3. Armazenar dados temporários para os próximos Steps
       sessionStorage.setItem('rodauto_inscricao_data', JSON.stringify({
         id: insertedData.id,
         code: insertedData.student_code,
@@ -154,7 +187,7 @@ const InscricaoForm: React.FC = () => {
         paymentOption: data.paymentOption,
       }));
 
-      toast.success(`Inscrição inicial concluída! Seu código é ${insertedData.student_code}.`);
+      toast.success(`Inscrição inicial concluída! Seu código é ${insertedData.student_code}. Um e-mail de confirmação foi enviado.`);
       handleNext(); // Move to Step 2 (Documents)
 
     } catch (error) {

@@ -21,6 +21,7 @@ import CoursesManager from "./pages/admin/CoursesManager";
 import Enrollments from "./pages/admin/Enrollments";
 import ClassesManager from "./pages/admin/ClassesManager";
 import ExamRequests from "./pages/admin/ExamRequests"; // Importando a nova página
+import Comunicacao from "./pages/admin/Comunicacao"; // Importando a nova página de comunicação
 import StudentDashboard from "./pages/aluno/Dashboard";
 import StudentAulas from "./pages/aluno/Aulas";
 import StudentDocumentos from "./pages/aluno/Documentos";
@@ -63,7 +64,8 @@ const App = () => (
           <Route path="/admin/courses-manager" element={<CoursesManager />} />
           <Route path="/admin/enrollments" element={<Enrollments />} />
           <Route path="/admin/classes-manager" element={<ClassesManager />} />
-          <Route path="/admin/exam-requests" element={<ExamRequests />} /> {/* Nova Rota */}
+          <Route path="/admin/exam-requests" element={<ExamRequests />} />
+          <Route path="/admin/comunicacao" element={<Comunicacao />} /> {/* Nova Rota */}
 
           {/* Student Portal Routes (No Layout, uses StudentLayout internally) */}
           <Route path="/aluno/dashboard" element={<StudentDashboard />} />
