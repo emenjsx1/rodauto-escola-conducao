@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Loader2, Edit, PlusCircle, Calendar as CalendarIcon, Trash2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import ClassForm, { ClassFormData } from './ClassForm';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
@@ -175,6 +175,9 @@ const ClassesTable: React.FC = () => {
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>{editingClass ? 'Editar Aula' : 'Agendar Nova Aula'}</DialogTitle>
+            <DialogDescription>
+                {editingClass ? 'Altere os detalhes da aula agendada.' : 'Preencha os detalhes para agendar uma nova aula para o aluno.'}
+            </DialogDescription>
           </DialogHeader>
           <ClassForm 
             initialData={editingClass}

@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Button } from '@/components/ui/button';
 import { Loader2, Edit, Trash2, PlusCircle, CheckCircle, XCircle } from 'lucide-react';
 import { useCourses, Course } from '@/hooks/use-courses';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import CourseForm, { CourseFormData } from './CourseForm';
 import { Badge } from '@/components/ui/badge';
 
@@ -90,6 +90,9 @@ const CoursesTable: React.FC = () => {
         <DialogContent className="sm:max-w-[800px]">
           <DialogHeader>
             <DialogTitle>{editingCourse ? `Editar Curso: ${editingCourse.label}` : 'Adicionar Novo Curso'}</DialogTitle>
+            <DialogDescription>
+                {editingCourse ? 'Altere os detalhes e o status de atividade do curso.' : 'Preencha os detalhes para adicionar um novo curso à lista de ofertas.'}
+            </DialogDescription>
           </DialogHeader>
           <CourseForm 
             initialData={editingCourse}
