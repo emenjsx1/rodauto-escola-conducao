@@ -5,7 +5,7 @@ import { LogOut, LayoutDashboard, Menu, X, DollarSign, Users, HelpCircle, BookOp
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
-import { useAdminAuth } from '@/hooks/use-admin-auth'; // Usando o novo hook
+import { useAdminAuth } from '@/hooks/use-admin-auth';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -20,7 +20,7 @@ const adminNavItems = [
   { href: '/admin/classes-manager', label: 'Gestor de Aulas', icon: Calendar },
   { href: '/admin/exam-requests', label: 'Pedidos de Exame', icon: Send },
   { href: '/admin/financeiro', label: 'Financeiro', icon: DollarSign },
-  { href: '/admin/comunicacao', label: 'Comunicação', icon: Mail }, // NOVO ITEM
+  { href: '/admin/comunicacao', label: 'Comunicação', icon: Mail },
   { href: '/admin/quiz-manager', label: 'Gestor de Quiz', icon: HelpCircle },
   { href: '/admin/courses-manager', label: 'Gestor de Cursos', icon: BookOpen },
 ];
@@ -32,7 +32,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
 
   useEffect(() => {
     if (isReady && !isAuthenticated) {
-      // Se não estiver autenticado (ou se logou mas não é admin, o hook já deslogou)
+      // Se não estiver pronto ou não autenticado, redireciona para a página de login
       navigate('/admin', { replace: true });
       // O toast de erro já é disparado pelo hook se o login falhar ou se não for admin
     }
@@ -43,12 +43,19 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
     // A navegação é tratada pelo useEffect
   };
 
-  if (!isReady || (isReady && !isAuthenticated)) {
+  // 1. Se não estiver pronto, mostra o loader
+  if (!isReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
+  }
+  
+  // 2. Se estiver pronto, mas não autenticado, o useEffect já disparou o redirecionamento.
+  // Retornamos null para evitar renderizar o layout incompleto.
+  if (!isAuthenticated) {
+      return null;
   }
 
   const NavLink: React.FC<{ href: string; label: string; icon: React.ElementType }> = ({ href, label, icon: Icon }) => (
