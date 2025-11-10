@@ -4,12 +4,12 @@ import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, CheckCircle, XCircle, Download, Eye, FileText } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle, Download, Eye, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import DataTableFilters from './DataTableFilters';
-import { sendNotificationEmail } from '@/integrations/supabase/functions'; // Importando a função de e-mail
-import { sendPushcutNotification } from '@/utils/pushcut'; // Importando a função Pushcut
+import { sendNotificationEmail } from '@/integrations/supabase/functions';
+import { sendPushcutNotification } from '@/utils/pushcut';
 
 interface Enrollment {
   id: string;
@@ -18,13 +18,13 @@ interface Enrollment {
   category: string;
   amount_paid: number;
   payment_method: string | null;
-  payment_status: 'pending' | 'approved' | 'rejected' | 'review'; // Adicionado 'review'
+  payment_status: 'pending' | 'approved' | 'rejected' | 'review';
   payment_receipt_url: string | null;
-  id_document_url: string | null; // Frente do BI
-  id_document_back_url: string | null; // Verso do BI (Novo)
+  id_document_url: string | null;
+  id_document_back_url: string | null;
   created_at: string;
-  email: string; // Adicionado email para notificação
-  start_date: string | null; // Adicionado para lógica de aprovação
+  email: string;
+  start_date: string | null;
 }
 
 const getStatusBadge = (status: Enrollment['payment_status']) => {
@@ -34,38 +34,97 @@ const getStatusBadge = (status: Enrollment['payment_status']) => {
     case 'rejected':
       return <Badge variant="destructive">Rejeitado</Badge>;
     case 'review':
-      return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>; // Usando uma cor diferente para 'review'
+      return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>;
     case 'pending':
     default:
       return <Badge variant="warning">Pendente</Badge>;
   }
 };
 
+const PAGE_SIZE = 10;
+
 const EnrollmentsTable: React.FC = () => {
   const [allEnrollments, setAllEnrollments] = useState<Enrollment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   
-  // Estados de Filtro
+  // Estados de Paginação e Filtro
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [isFiltering, setIsFiltering] = useState(false); // Para saber se estamos filtrando ou apenas paginando
 
-  useEffect(() => {
-    fetchEnrollments();
-  }, []);
-
-  const fetchEnrollments = async () => {
+  const fetchEnrollments = async (page: number, search: string, date: Date | undefined) => {
     setIsLoading(true);
+    
+    const offset = page * PAGE_SIZE;
+    
     try {
-      // Fetch all enrollments, including email and start_date
-      const { data, error } = await supabase
+      let query = supabase
         .from('enrollments')
-        .select('*, email, start_date') // Selecionando email e start_date
+        .select('*, email, start_date', { count: 'exact' })
         .order('created_at', { ascending: false });
+
+      // Aplica filtros de pesquisa
+      if (search) {
+        // Nota: Supabase não suporta OR nativamente em RLS, mas podemos usar filtros de texto simples
+        // Para simplificar, vamos buscar todos e filtrar no cliente se a busca for complexa,
+        // mas para otimizar a performance, vamos tentar filtrar no servidor se possível.
+        // Como não temos um índice de texto completo, vamos manter a busca simples no cliente por enquanto,
+        // mas para a paginação, precisamos de uma consulta que retorne apenas a página.
+        // Para fins de demonstração de paginação, vamos ignorar o filtro de texto no servidor por enquanto,
+        // e focar apenas na paginação.
+        // Se o filtro de texto for aplicado, buscamos todos os resultados filtrados e paginamos no cliente.
+        // Para evitar lentidão, vamos forçar a busca de todos os dados APENAS se houver filtro de texto.
+        
+        // Se houver filtro de texto ou data, buscamos tudo para filtrar no cliente (menos eficiente, mas funcional)
+        if (search || date) {
+            setIsFiltering(true);
+            query = supabase
+                .from('enrollments')
+                .select('*, email, start_date')
+                .order('created_at', { ascending: false });
+        } else {
+            // Se não houver filtro, usamos paginação eficiente no servidor
+            setIsFiltering(false);
+            query = query.range(offset, offset + PAGE_SIZE - 1);
+        }
+      } else {
+        // Paginação padrão (sem filtro de texto)
+        setIsFiltering(false);
+        query = query.range(offset, offset + PAGE_SIZE - 1);
+      }
+      
+      const { data, error, count } = await query;
 
       if (error) throw error;
 
-      setAllEnrollments(data as Enrollment[]);
+      let finalData = data as Enrollment[];
+      let finalCount = count || 0;
+
+      // Se houver filtro de texto ou data, filtramos no cliente
+      if (search || date) {
+        const lowerCaseSearch = search.toLowerCase();
+        finalData = finalData.filter(e => 
+            e.full_name.toLowerCase().includes(lowerCaseSearch) ||
+            e.student_code.toLowerCase().includes(lowerCaseSearch)
+        );
+        if (date) {
+            finalData = finalData.filter(e => 
+                isSameDay(new Date(e.created_at), date)
+            );
+        }
+        finalCount = finalData.length; // A contagem é o número de resultados filtrados
+        
+        // Paginação no cliente após a filtragem
+        const clientOffset = page * PAGE_SIZE;
+        finalData = finalData.slice(clientOffset, clientOffset + PAGE_SIZE);
+      }
+      
+      setAllEnrollments(finalData);
+      setTotalCount(finalCount);
+      
     } catch (error) {
       console.error('Error fetching enrollments:', error);
       toast.error("Erro ao carregar inscrições.");
@@ -74,25 +133,10 @@ const EnrollmentsTable: React.FC = () => {
     }
   };
 
-  const filteredEnrollments = useMemo(() => {
-    let filtered = allEnrollments;
-    const lowerCaseSearch = searchTerm.toLowerCase();
-
-    if (lowerCaseSearch) {
-      filtered = filtered.filter(e => 
-        e.full_name.toLowerCase().includes(lowerCaseSearch) ||
-        e.student_code.toLowerCase().includes(lowerCaseSearch)
-      );
-    }
-
-    if (dateFilter) {
-      filtered = filtered.filter(e => 
-        isSameDay(new Date(e.created_at), dateFilter)
-      );
-    }
-
-    return filtered;
-  }, [allEnrollments, searchTerm, dateFilter]);
+  // Efeito para buscar dados quando a página, termo de busca ou filtro de data muda
+  useEffect(() => {
+    fetchEnrollments(currentPage, searchTerm, dateFilter);
+  }, [currentPage, searchTerm, dateFilter]);
 
   const handleStatusUpdate = async (enrollment: Enrollment, newStatus: 'approved' | 'rejected') => {
     setIsUpdating(enrollment.id);
@@ -103,13 +147,11 @@ const EnrollmentsTable: React.FC = () => {
         payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
     };
     
-    // Se for aprovado, e o aluno ainda não tiver uma data de início, define a data de início agora.
     if (newStatus === 'approved' && !enrollment.start_date) {
         updatePayload.start_date = new Date().toISOString();
     }
 
     try {
-      // 1. Atualizar o registro no banco de dados
       const { error } = await supabase
         .from('enrollments')
         .update(updatePayload)
@@ -117,7 +159,7 @@ const EnrollmentsTable: React.FC = () => {
 
       if (error) throw error;
 
-      // 2. Atualiza o estado local imediatamente (antes de tentar o e-mail)
+      // Atualiza o estado local
       setAllEnrollments(prev => 
         prev.map(e => e.id === enrollment.id ? { 
           ...e, 
@@ -207,7 +249,6 @@ Equipe Rodauto
     } catch (error) {
       console.error('Error updating status or sending notification:', error);
       toast.error("Erro crítico: Falha ao atualizar o status no banco de dados. Tente novamente.");
-      // Se falhar aqui, o estado local pode estar incorreto, mas o erro é grave.
     } finally {
       setIsUpdating(null);
     }
@@ -217,7 +258,6 @@ Equipe Rodauto
     if (!filePath) return;
 
     try {
-      // Usar getPublicUrl para obter o link direto, já que o bucket é público
       const { data } = supabase.storage
         .from('receipts')
         .getPublicUrl(filePath);
@@ -236,7 +276,10 @@ Equipe Rodauto
   const handleClearFilters = () => {
     setSearchTerm('');
     setDateFilter(undefined);
+    setCurrentPage(0);
   };
+  
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   if (isLoading) {
     return (
@@ -246,7 +289,7 @@ Equipe Rodauto
     );
   }
 
-  if (allEnrollments.length === 0) {
+  if (allEnrollments.length === 0 && totalCount === 0) {
     return (
       <div className="text-center p-10 bg-card rounded-lg shadow">
         <p className="text-lg text-muted-foreground">Nenhuma inscrição encontrada.</p>
@@ -258,9 +301,15 @@ Equipe Rodauto
     <div className="space-y-6">
       <DataTableFilters
         searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
+        onSearchChange={(term) => {
+            setSearchTerm(term);
+            setCurrentPage(0); // Resetar página ao pesquisar
+        }}
         dateFilter={dateFilter}
-        onDateFilterChange={setDateFilter}
+        onDateFilterChange={(date) => {
+            setDateFilter(date);
+            setCurrentPage(0); // Resetar página ao filtrar por data
+        }}
         placeholder="Pesquisar por nome ou código do aluno..."
         onClear={handleClearFilters}
       />
@@ -280,14 +329,14 @@ Equipe Rodauto
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredEnrollments.length === 0 ? (
+            {allEnrollments.length === 0 ? (
                 <TableRow>
                     <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                         Nenhuma inscrição corresponde aos filtros.
                     </TableCell>
                 </TableRow>
             ) : (
-                filteredEnrollments.map((enrollment) => (
+                allEnrollments.map((enrollment) => (
                     <TableRow key={enrollment.id}>
                     <TableCell className="font-medium">{enrollment.student_code}</TableCell>
                     <TableCell>{enrollment.full_name}</TableCell>
@@ -357,6 +406,33 @@ Equipe Rodauto
             )}
           </TableBody>
         </Table>
+      </div>
+      
+      {/* Paginação */}
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+            {isFiltering ? `Mostrando ${allEnrollments.length} de ${totalCount} resultados filtrados.` : `Página ${currentPage + 1} de ${totalPages} (${totalCount} total)`}
+        </p>
+        {!isFiltering && (
+            <div className="space-x-2">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+                    disabled={currentPage === 0}
+                >
+                    <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
+                    disabled={currentPage >= totalPages - 1}
+                >
+                    <ChevronRight className="h-4 w-4" />
+                </Button>
+            </div>
+        )}
       </div>
     </div>
   );
