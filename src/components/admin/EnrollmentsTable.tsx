@@ -24,6 +24,7 @@ interface Enrollment {
   id_document_back_url: string | null; // Verso do BI (Novo)
   created_at: string;
   email: string; // Adicionado email para notificação
+  start_date: string | null; // Adicionado para lógica de aprovação
 }
 
 const getStatusBadge = (status: Enrollment['payment_status']) => {
@@ -56,10 +57,10 @@ const EnrollmentsTable: React.FC = () => {
   const fetchEnrollments = async () => {
     setIsLoading(true);
     try {
-      // Fetch all enrollments, including email for notifications
+      // Fetch all enrollments, including email and start_date
       const { data, error } = await supabase
         .from('enrollments')
-        .select('*, email') // Selecionando o campo email
+        .select('*, email, start_date') // Selecionando email e start_date
         .order('created_at', { ascending: false });
 
       if (error) throw error;

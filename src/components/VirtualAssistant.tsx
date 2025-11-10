@@ -150,7 +150,7 @@ const VirtualAssistant: React.FC = () => {
 
             {/* Chat Modal */}
             {isOpen && (
-                <Card className="fixed bottom-24 right-8 w-[90vw] max-w-sm h-[450px] z-50 flex flex-col shadow-2xl border-2 border-primary/50 sm:w-full">
+                <Card className="fixed bottom-24 right-8 w-[85vw] max-w-xs h-[400px] z-50 flex flex-col shadow-2xl border-2 border-primary/50 sm:w-full sm:max-w-sm sm:h-[450px]">
                     <CardHeader className="bg-primary text-primary-foreground p-4 flex flex-row items-center justify-between rounded-t-lg">
                         <div className="flex items-center">
                             <Bot className="h-6 w-6 mr-2" />

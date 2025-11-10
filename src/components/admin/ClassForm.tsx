@@ -31,7 +31,7 @@ const ClassSchema = z.object({
   notes: z.string().optional(),
 });
 
-export type ClassFormData = z.infer<typeof ClassFormData>;
+export type ClassFormData = z.infer<typeof ClassSchema>; // Corrigido para ClassSchema
 
 interface ClassFormProps {
   initialData?: ClassData & { student_code?: string };
@@ -73,6 +73,12 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
     // Se estiver editando, usamos o ID da inscrição para buscar os dados
     const idToSearch = initialData?.enrollment_id || (watchedEnrollmentId.length > 0 ? watchedEnrollmentId : null);
 
+    // Se estiver editando, usamos o ID da inscrição para buscar os dados
+    if (initialData?.enrollment_id) {
+        // Se estiver editando, garantimos que o ID da inscrição esteja no formulário
+        setValue('enrollment_id', initialData.enrollment_id);
+    }
+
     if (code.length > 4 || idToSearch) {
       const searchStudent = async () => {
         setIsSearchingStudent(true);
@@ -85,21 +91,31 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
                 classes(class_type, status)
             `);
         
-        if (initialData) {
+        // Prioriza a busca pelo ID se estiver editando
+        if (initialData?.enrollment_id) {
             query = query.eq('id', initialData.enrollment_id);
         } else {
             query = query.eq('student_code', code);
         }
         
-        const { data, error } = await query.single();
+        const { data, error } = await query.maybeSingle(); // Usar maybeSingle para lidar com 0 resultados
 
-        if (error && error.code === 'PGRST116') {
+        if (error) {
+            console.error("DB Query Error:", error);
+            toast.error('Erro ao buscar dados do aluno.');
+            setIsSearchingStudent(false);
+            return;
+        }
+        
+        if (!data) {
           setStudentInfo({ name: 'Código não encontrado.', isFullyPaid: false, theoreticalCount: 0, theoreticalApproved: false });
-          toast.warning('Código de estudante não encontrado.');
+          if (!initialData) { // Só mostra o warning se for uma nova aula
+            toast.warning('Código de estudante não encontrado.');
+          }
           setValue('enrollment_id', '');
+          setIsSearchingStudent(false);
           return;
         }
-        if (error) throw error;
 
         const isFullyPaid = data.amount_paid >= data.total_price && data.payment_status === 'approved';
         const theoreticalCount = data.classes.filter((c: any) => c.class_type === 'teorica' && c.status === 'concluida').length;
@@ -112,7 +128,8 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
             theoreticalApproved
         });
         setValue('enrollment_id', data.id, { shouldValidate: true });
-        setStudentCodeInput(data.student_code); // Garante que o input reflita o código se a busca foi por ID
+        setStudentCodeInput(data.student_code); // Garante que o input reflita o código
+        setIsSearchingStudent(false);
       }
       
       searchStudent();
@@ -120,8 +137,7 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
         setStudentInfo(null);
         setValue('enrollment_id', '');
     }
-    setIsSearchingStudent(false);
-  }, [studentCodeInput, initialData, setValue]);
+  }, [studentCodeInput, initialData, setValue, watchedEnrollmentId]);
 
   const handleDateChange = (date: Date | undefined) => {
     if (date) {
@@ -162,19 +178,24 @@ const ClassForm: React.FC<ClassFormProps> = ({ initialData, onSubmit, isSubmitti
                 placeholder="RDA-2025-XXXX" 
                 value={studentCodeInput}
                 onChange={(e) => setStudentCodeInput(e.target.value.toUpperCase())}
-                disabled={isSubmitting || !!initialData} // Não permite mudar o aluno na edição
+                disabled={isSubmitting || !!initialData || isSearchingStudent} // Não permite mudar o aluno na edição
             />
-            <Button type="button" variant="outline" disabled>
+            <Button type="button" variant="outline" disabled={true}>
                 {isSearchingStudent ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buscar'}
             </Button>
         </div>
-        {watchedEnrollmentId && studentInfo ? (
+        {isSearchingStudent && (
+            <p className="text-sm text-muted-foreground flex items-center">
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" /> Buscando aluno...
+            </p>
+        )}
+        {!isSearchingStudent && watchedEnrollmentId && studentInfo ? (
             <p className="text-sm text-green-600 flex items-center">
                 <CheckCircle className="h-4 w-4 mr-1" /> Aluno encontrado: <span className="font-semibold ml-1">{studentInfo.name}</span>
                 <span className="ml-4 text-xs text-muted-foreground">Aulas Teóricas Concluídas: {studentInfo.theoreticalCount}/40</span>
             </p>
         ) : (
-            <p className="text-sm text-destructive">{studentInfo?.name || errors.enrollment_id?.message}</p>
+            !isSearchingStudent && errors.enrollment_id?.message && <p className="text-sm text-destructive">{errors.enrollment_id.message}</p>
         )}
       </div>
 
