@@ -9,6 +9,7 @@ import { Upload, FileText, CheckCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { InscricaoFormData } from './InscricaoForm';
 import { supabase } from '@/integrations/supabase/client';
+import { uploadFileViaEdgeFunction } from '@/integrations/supabase/upload'; // Importando o novo utilitário
 
 // Schema de validação para o Step 2 (Documentos)
 export const Step2DocumentosSchema = z.object({
@@ -58,32 +59,20 @@ const Step2Documentos: React.FC<Step2DocumentosProps> = ({ studentData, onBack, 
     const backPath = `${studentData.code}/id_document_back_${studentData.id}_${Date.now()}.${backFile.name.split('.').pop()}`;
 
     try {
-      // 1. Upload da Frente do Documento
-      const { error: frontUploadError } = await supabase.storage
-        .from('receipts') // Usando o bucket 'receipts' para documentos
-        .upload(frontPath, frontFile, {
-          cacheControl: '3600',
-          upsert: false,
-        });
+      // 1. Upload da Frente do Documento via Edge Function
+      const uploadedFrontPath = await uploadFileViaEdgeFunction(frontFile, frontPath);
+      if (!uploadedFrontPath) throw new Error("Falha no upload da frente do documento.");
 
-      if (frontUploadError) throw frontUploadError;
-
-      // 2. Upload do Verso do Documento
-      const { error: backUploadError } = await supabase.storage
-        .from('receipts')
-        .upload(backPath, backFile, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (backUploadError) throw backUploadError;
+      // 2. Upload do Verso do Documento via Edge Function
+      const uploadedBackPath = await uploadFileViaEdgeFunction(backFile, backPath);
+      if (!uploadedBackPath) throw new Error("Falha no upload do verso do documento.");
       
       // 3. Atualizar o registro da inscrição no banco de dados com os URLs dos documentos
       const { error: updateError } = await supabase
         .from('enrollments')
         .update({
-          id_document_url: frontPath, // Usando o campo existente para a frente
-          id_document_back_url: backPath, // Novo campo necessário para o verso
+          id_document_url: uploadedFrontPath,
+          id_document_back_url: uploadedBackPath,
         })
         .eq('id', studentData.id);
 

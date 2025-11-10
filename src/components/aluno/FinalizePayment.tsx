@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { EnrollmentData } from '@/hooks/use-student-enrollment';
 import { cn } from '@/lib/utils';
+import { uploadFileViaEdgeFunction } from '@/integrations/supabase/upload'; // Importando o novo utilitário
 
 // Mock data for payment numbers (Replicado do Step3Pagamento)
 const PAYMENT_DETAILS = {
@@ -50,15 +51,10 @@ const FinalizePayment: React.FC<FinalizePaymentProps> = ({ enrollment, onUpdate 
     const receiptPath = `${enrollment.student_code}/receipt_final_${enrollment.id}_${Date.now()}.${receiptFile.name.split('.').pop()}`;
 
     try {
-      // 1. Upload do Comprovante da 2ª Parcela
-      const { error: receiptUploadError } = await supabase.storage
-        .from('receipts')
-        .upload(receiptPath, receiptFile, {
-          cacheControl: '3600',
-          upsert: false,
-        });
+      // 1. Upload do Comprovante da 2ª Parcela via Edge Function
+      const uploadedReceiptPath = await uploadFileViaEdgeFunction(receiptFile, receiptPath);
 
-      if (receiptUploadError) throw receiptUploadError;
+      if (!uploadedReceiptPath) throw new Error("Falha no upload do comprovante da 2ª parcela.");
       
       // 2. Atualizar o registro da inscrição no banco de dados
       // Nota: Estamos somando o valor restante ao amount_paid e atualizando o status para 'review'
@@ -68,7 +64,7 @@ const FinalizePayment: React.FC<FinalizePaymentProps> = ({ enrollment, onUpdate 
           amount_paid: totalAmount, // Agora o valor total foi pago
           payment_status: 'review', // Volta para revisão (para aprovar a 2ª parcela)
           transaction_id: transactionId, // Sobrescreve o ID da transação (ou poderíamos usar um campo secundário)
-          payment_receipt_url: receiptPath, // Sobrescreve o comprovante (ou poderíamos usar um campo secundário)
+          payment_receipt_url: uploadedReceiptPath, // Sobrescreve o comprovante (ou poderíamos usar um campo secundário)
           // Adicionamos uma nota para o admin saber que é a 2ª parcela
           notes: (enrollment as any).notes ? `${(enrollment as any).notes} | 2ª Parcela enviada em ${new Date().toISOString()}` : `2ª Parcela enviada em ${new Date().toISOString()}`,
         })

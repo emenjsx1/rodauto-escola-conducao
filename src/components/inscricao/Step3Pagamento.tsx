@@ -10,6 +10,7 @@ import { Upload, DollarSign, CheckCircle, Banknote, Loader2 } from 'lucide-react
 import { toast } from 'sonner';
 import { InscricaoFormData } from './InscricaoForm';
 import { supabase } from '@/integrations/supabase/client';
+import { uploadFileViaEdgeFunction } from '@/integrations/supabase/upload'; // Importando o novo utilitário
 
 // Mock data for payment numbers (Section 6.1)
 const PAYMENT_DETAILS = {
@@ -75,15 +76,10 @@ const Step3Pagamento: React.FC<Step3PagamentoProps> = ({ studentData, onBack, on
     const receiptPath = `${studentData.code}/receipt_${studentData.id}_${Date.now()}.${receiptFile.name.split('.').pop()}`;
 
     try {
-      // 1. Upload do Comprovante
-      const { error: receiptUploadError } = await supabase.storage
-        .from('receipts')
-        .upload(receiptPath, receiptFile, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (receiptUploadError) throw receiptUploadError;
+      // 1. Upload do Comprovante via Edge Function
+      const uploadedReceiptPath = await uploadFileViaEdgeFunction(receiptFile, receiptPath);
+      
+      if (!uploadedReceiptPath) throw new Error("Falha no upload do comprovante.");
       
       // 2. Atualizar o registro da inscrição no banco de dados
       const { error: updateError } = await supabase
@@ -93,7 +89,7 @@ const Step3Pagamento: React.FC<Step3PagamentoProps> = ({ studentData, onBack, on
           amount_paid: amountToPay,
           payment_method: watchedPaymentMethod,
           transaction_id: watchedTransactionId,
-          payment_receipt_url: receiptPath, // Store the path
+          payment_receipt_url: uploadedReceiptPath, // Store the path
           payment_status: 'review', // ALTERADO: De 'pending' para 'review'
         })
         .eq('id', studentData.id);
