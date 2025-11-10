@@ -71,15 +71,15 @@ const ExamRequestModal: React.FC<ExamRequestModalProps> = ({ request, isOpen, on
         return;
     }
 
-    try {
-      const updatePayload: Partial<ExamRequest> = {
+    const updatePayload: Partial<ExamRequest> = {
         status: actionType,
         admin_response: adminResponse || (actionType === 'rejected' ? 'Recusado pelo administrador.' : null),
         scheduled_date: actionType === 'approve' ? scheduledDate?.toISOString() : null,
         scheduled_time: actionType === 'approve' ? scheduledTime : null,
         scheduled_location: actionType === 'approve' ? scheduledLocation : null,
-      };
+    };
 
+    try {
       // 1. Atualizar o Pedido de Exame
       const { error: requestError } = await supabase
         .from('exam_requests')
@@ -103,8 +103,10 @@ const ExamRequestModal: React.FC<ExamRequestModalProps> = ({ request, isOpen, on
           
           if (enrollmentError) throw enrollmentError;
       }
+      
+      toast.success(`Pedido ${actionType === 'approve' ? 'aprovado' : 'rejeitado'}! Tentando notificar aluno...`);
 
-      // 3. Enviar Notificação por E-mail
+      // 3. Enviar Notificação por E-mail (tentativa assíncrona)
       const studentEmail = request.enrollment.email;
       const examTypeLabel = request.exam_type === 'teorico' ? 'Teórico' : 'Prático';
       
@@ -150,15 +152,18 @@ Equipe Rodauto
           `.trim();
       }
       
-      await sendNotificationEmail({ to: studentEmail, subject, body });
+      const emailSuccess = await sendNotificationEmail({ to: studentEmail, subject, body });
+      
+      if (!emailSuccess) {
+          toast.warning("Atenção: O agendamento foi salvo, mas o e-mail de notificação FALHOU. Verifique a Edge Function.");
+      }
 
-      toast.success(`Pedido ${actionType === 'approve' ? 'aprovado' : 'rejeitado'} e aluno notificado.`);
       onUpdate();
       onClose();
 
     } catch (error) {
       console.error('Erro ao processar pedido de exame:', error);
-      toast.error("Erro ao salvar a ação. Tente novamente.");
+      toast.error("Erro ao salvar a ação no banco de dados. Tente novamente.");
     } finally {
       setIsSubmitting(false);
       setAction(null);

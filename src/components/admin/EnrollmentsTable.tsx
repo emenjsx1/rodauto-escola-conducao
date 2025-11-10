@@ -96,18 +96,20 @@ const EnrollmentsTable: React.FC = () => {
 
   const handleStatusUpdate = async (enrollment: Enrollment, newStatus: 'approved' | 'rejected') => {
     setIsUpdating(enrollment.id);
-    try {
-      const updatePayload: any = { 
-          payment_status: newStatus,
-          payment_approved: newStatus === 'approved',
-          payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
-      };
-      
-      // Se for aprovado, e o aluno ainda não tiver uma data de início, define a data de início agora.
-      if (newStatus === 'approved' && !enrollment.start_date) {
-          updatePayload.start_date = new Date().toISOString();
-      }
+    
+    const updatePayload: any = { 
+        payment_status: newStatus,
+        payment_approved: newStatus === 'approved',
+        payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
+    };
+    
+    // Se for aprovado, e o aluno ainda não tiver uma data de início, define a data de início agora.
+    if (newStatus === 'approved' && !enrollment.start_date) {
+        updatePayload.start_date = new Date().toISOString();
+    }
 
+    try {
+      // 1. Atualizar o registro no banco de dados
       const { error } = await supabase
         .from('enrollments')
         .update(updatePayload)
@@ -115,7 +117,20 @@ const EnrollmentsTable: React.FC = () => {
 
       if (error) throw error;
 
-      // 1. Envio de E-mail
+      // 2. Atualiza o estado local imediatamente (antes de tentar o e-mail)
+      setAllEnrollments(prev => 
+        prev.map(e => e.id === enrollment.id ? { 
+          ...e, 
+          ...updatePayload,
+          payment_status: newStatus,
+        } as Enrollment : e)
+      );
+      
+      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso! Tentando enviar notificação...`);
+
+      // 3. Envio de E-mail e Pushcut (tentativa assíncrona)
+      let emailSuccess = false;
+      
       if (newStatus === 'approved') {
           const emailBody = `
 Olá ${enrollment.full_name.split(' ')[0]},
@@ -138,13 +153,12 @@ Atenciosamente,
 Equipe Rodauto
           `.trim();
           
-          await sendNotificationEmail({
+          emailSuccess = await sendNotificationEmail({
               to: enrollment.email,
               subject: `✅ RODAUTO: Pagamento Aprovado - Código ${enrollment.student_code}`,
               body: emailBody,
           });
           
-          // 2. Envio de Notificação Pushcut (para o administrador)
           await sendPushcutNotification({
               title: "✅ Pagamento Aprovado",
               text: `Aluno ${enrollment.student_code} (${enrollment.full_name}) teve o pagamento aprovado.`,
@@ -170,13 +184,12 @@ Atenciosamente,
 Equipe Rodauto
           `.trim();
           
-          await sendNotificationEmail({
+          emailSuccess = await sendNotificationEmail({
               to: enrollment.email,
               subject: `❌ RODAUTO: Pagamento Rejeitado - Código ${enrollment.student_code}`,
               body: emailBody,
           });
           
-          // 2. Envio de Notificação Pushcut (para o administrador)
           await sendPushcutNotification({
               title: "❌ Pagamento Rejeitado",
               text: `Aluno ${enrollment.student_code} (${enrollment.full_name}) teve o pagamento rejeitado.`,
@@ -186,19 +199,15 @@ Equipe Rodauto
               }
           });
       }
+      
+      if (!emailSuccess) {
+          toast.warning("Atenção: O status foi atualizado, mas o e-mail de notificação FALHOU. Verifique a Edge Function.");
+      }
 
-      // 3. Atualiza o estado local (allEnrollments)
-      setAllEnrollments(prev => 
-        prev.map(e => e.id === enrollment.id ? { 
-          ...e, 
-          ...updatePayload,
-          payment_status: newStatus,
-        } as Enrollment : e)
-      );
-      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso! Notificação enviada.`);
     } catch (error) {
-      console.error('Error updating status:', error);
-      toast.error("Erro ao atualizar o status.");
+      console.error('Error updating status or sending notification:', error);
+      toast.error("Erro crítico: Falha ao atualizar o status no banco de dados. Tente novamente.");
+      // Se falhar aqui, o estado local pode estar incorreto, mas o erro é grave.
     } finally {
       setIsUpdating(null);
     }
