@@ -48,22 +48,20 @@ export function useStudentAuth() {
         .select('id, full_name, payment_approved')
         .eq('student_code', code)
         .eq('payment_approved', true)
-        .single();
+        .limit(1); // Usando limit(1)
 
       if (error) {
-        if (error.code === 'PGRST116') {
-            toast.error("Código de estudante inválido ou pagamento não aprovado.");
-        } else {
-            console.error("DB Query Error:", error);
-            toast.error("Erro ao verificar o código. Tente novamente.");
-        }
+        console.error("DB Query Error:", error);
+        toast.error("Erro ao verificar o código. Tente novamente.");
         return false;
       }
       
-      if (!enrollment) {
-        toast.error("Acesso negado. Verifique se o seu pagamento foi aprovado.");
+      if (!enrollment || enrollment.length === 0) {
+        toast.error("Código de estudante inválido ou pagamento não aprovado.");
         return false;
       }
+      
+      const student = enrollment[0];
 
       // 2. Autenticação bem-sucedida: armazena o código no localStorage
       localStorage.setItem(LOCAL_STORAGE_KEY, code);
@@ -71,9 +69,9 @@ export function useStudentAuth() {
       setAuthState({
         studentCode: code,
         isAuthenticated: true,
-        userId: enrollment.id, // Usamos o ID da inscrição como ID do usuário mock
+        userId: student.id, // Usamos o ID da inscrição como ID do usuário mock
       });
-      toast.success(`Bem-vindo(a), ${enrollment.full_name.split(' ')[0]}!`);
+      toast.success(`Bem-vindo(a), ${student.full_name.split(' ')[0]}!`);
       return true;
 
     } catch (err) {

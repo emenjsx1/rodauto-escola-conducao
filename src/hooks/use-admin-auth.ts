@@ -26,9 +26,9 @@ export function useAdminAuth() {
         .select('user_id')
         .eq('user_id', userId)
         .eq('is_active', true)
-        .single();
+        .limit(1); // Usando limit(1) em vez de single() para evitar 406
 
-      return !!data;
+      return data && data.length > 0;
     } catch (error) {
       console.error('Error checking admin status:', error);
       return false;

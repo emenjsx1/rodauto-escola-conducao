@@ -36,12 +36,17 @@ const Aluno = () => {
     setIsLoggingIn(false);
   };
 
-  if (!isReady || isAuthenticated) {
+  if (!isReady) {
     return (
         <div className="min-h-[70vh] flex items-center justify-center p-4">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
     );
+  }
+  
+  // Se isReady é true e isAuthenticated é false, mostramos o formulário
+  if (isAuthenticated) {
+    return null; // Já está navegando
   }
 
   return (
