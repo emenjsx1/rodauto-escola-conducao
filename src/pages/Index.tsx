@@ -17,10 +17,9 @@ const Index = () => {
       >
         {/* Imagem de Background Sutil */}
         <div 
-          className="absolute inset-0 bg-cover bg-center" 
+          className="absolute inset-0 bg-cover bg-center opacity-10" 
           style={{ 
-            backgroundImage: "url('/hero-background.png')",
-            opacity: 0.15, // Opacidade baixa para manter o vermelho dominante
+            backgroundImage: "url('/estrada-asfalto-perspectiva.jpg')",
           }}
           aria-hidden="true"
         ></div>
