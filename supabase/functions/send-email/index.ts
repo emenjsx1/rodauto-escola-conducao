@@ -41,9 +41,10 @@ serve(async (req) => {
     
     if (!RESEND_API_KEY) {
         console.error('RESEND_API_KEY is not set in Supabase secrets.');
+        // Retorna 400 se a configuração estiver faltando, pois é um erro de ambiente/configuração
         return new Response(
             JSON.stringify({ error: 'Email service not configured (RESEND_API_KEY missing).' }),
-            { status: 500, headers: corsHeaders }
+            { status: 400, headers: corsHeaders }
         );
     }
 
