@@ -1,8 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 
-// IMPORTANTE: Para que esta função funcione, você deve configurar um serviço de e-mail (ex: SendGrid, Resend)
-// e adicionar a chave de API como um segredo no Supabase (ex: RESEND_API_KEY).
-
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -15,12 +12,6 @@ serve(async (req) => {
   }
   
   try {
-    // Verifica a autenticação (opcional, mas boa prática)
-    // const authHeader = req.headers.get('Authorization')
-    // if (!authHeader) {
-    //   return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders })
-    // }
-
     const { to, subject, body } = await req.json();
 
     if (!to || !subject || !body) {
@@ -30,11 +21,19 @@ serve(async (req) => {
       });
     }
 
-    // --- SIMULAÇÃO DE ENVIO DE E-MAIL ---
-    // Em um ambiente real, você usaria a chave de API do seu serviço de e-mail (ex: Resend)
-    // Exemplo de chamada Resend (requer configuração de segredo RESEND_API_KEY):
-    /*
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
+    
+    if (!RESEND_API_KEY) {
+        console.error('RESEND_API_KEY is not set in Supabase secrets.');
+        return new Response(
+            JSON.stringify({ error: 'Email service not configured (RESEND_API_KEY missing).' }),
+            { status: 500, headers: corsHeaders }
+        );
+    }
+
+    // Usamos HTML e substituímos quebras de linha por <br> para formatação básica
+    const htmlBody = body.replace(/\n/g, '<br>');
+
     const resendResponse = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -42,24 +41,24 @@ serve(async (req) => {
             'Authorization': `Bearer ${RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-            from: 'Rodauto <noreply@seu-dominio.com>', // Deve ser um domínio verificado
+            // IMPORTANTE: Substitua 'onboarding@resend.dev' pelo seu endereço de e-mail verificado na Resend.
+            from: 'Rodauto <onboarding@resend.dev>', 
             to: [to],
             subject: subject,
-            html: body.replace(/\n/g, '<br>'), // Se o corpo for texto simples, converte para HTML
+            html: htmlBody,
         }),
     });
     
     if (!resendResponse.ok) {
-        console.error('Resend API Error:', await resendResponse.json());
+        const errorData = await resendResponse.json();
+        console.error('Resend API Error:', errorData);
         throw new Error('Failed to send email via Resend.');
     }
-    */
     
-    console.log(`[EMAIL MOCK] Sending email to: ${to}`);
-    console.log(`[EMAIL MOCK] Subject: ${subject}`);
+    console.log(`[EMAIL SENT] Subject: ${subject}`);
     
     return new Response(
-      JSON.stringify({ message: 'Email sent successfully (MOCK)', to, subject }),
+      JSON.stringify({ message: 'Email sent successfully', to, subject }),
       {
         status: 200,
         headers: corsHeaders,
