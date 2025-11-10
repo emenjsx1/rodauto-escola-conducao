@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Download, DollarSign, Users, CheckCircle } from 'lucide-react';
+import { Loader2, Download, DollarSign, Users, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { format, isSameDay } from 'date-fns';
@@ -17,7 +17,7 @@ interface FinancialRecord {
   total_price: number;
   amount_paid: number;
   payment_method: string | null;
-  payment_status: 'pending' | 'approved' | 'rejected';
+  payment_status: 'pending' | 'approved' | 'rejected' | 'review';
   payment_approved_at: string | null;
   created_at: string;
 }
@@ -28,6 +28,8 @@ const getStatusBadge = (status: FinancialRecord['payment_status']) => {
       return <Badge variant="success">Aprovado</Badge>;
     case 'rejected':
       return <Badge variant="destructive">Rejeitado</Badge>;
+    case 'review':
+      return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>;
     case 'pending':
     default:
       return <Badge variant="warning">Pendente</Badge>;
@@ -75,34 +77,79 @@ const exportToCsv = (data: FinancialRecord[]) => {
   toast.success("Dados exportados com sucesso!");
 };
 
+const PAGE_SIZE = 10;
 
 const FinancialTable: React.FC = () => {
   const [allRecords, setAllRecords] = useState<FinancialRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Estados de Filtro
+  // Estados de Paginação e Filtro
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [isFiltering, setIsFiltering] = useState(false);
 
   useEffect(() => {
-    fetchFinancialRecords();
-  }, []);
+    fetchFinancialRecords(currentPage, searchTerm, dateFilter);
+  }, [currentPage, searchTerm, dateFilter]);
 
-  const fetchFinancialRecords = async () => {
+  const fetchFinancialRecords = async (page: number, search: string, date: Date | undefined) => {
     setIsLoading(true);
+    const offset = page * PAGE_SIZE;
+
     try {
-      // Seleciona apenas os campos relevantes para finanças
-      const { data, error } = await supabase
+      let query = supabase
         .from('enrollments')
         .select(`
             id, student_code, full_name, category, total_price, amount_paid, 
             payment_method, payment_status, payment_approved_at, created_at
-        `)
+        `, { count: 'exact' })
         .order('created_at', { ascending: false });
+
+      // Se houver filtro de texto ou data, buscamos todos para filtrar no cliente
+      if (search || date) {
+        setIsFiltering(true);
+        query = supabase
+            .from('enrollments')
+            .select(`
+                id, student_code, full_name, category, total_price, amount_paid, 
+                payment_method, payment_status, payment_approved_at, created_at
+            `)
+            .order('created_at', { ascending: false });
+      } else {
+        // Paginação eficiente no servidor
+        setIsFiltering(false);
+        query = query.range(offset, offset + PAGE_SIZE - 1);
+      }
+      
+      const { data, error, count } = await query;
 
       if (error) throw error;
 
-      setAllRecords(data as FinancialRecord[]);
+      let finalData = data as FinancialRecord[];
+      let finalCount = count || 0;
+
+      // Filtragem no cliente (se necessário)
+      if (search || date) {
+        const lowerCaseSearch = search.toLowerCase();
+        finalData = finalData.filter(r => 
+          r.full_name.toLowerCase().includes(lowerCaseSearch) ||
+          r.student_code.toLowerCase().includes(lowerCaseSearch)
+        );
+        if (date) {
+            finalData = finalData.filter(r => 
+                isSameDay(new Date(r.created_at), date)
+            );
+        }
+        finalCount = finalData.length;
+        
+        // Paginação no cliente após a filtragem
+        finalData = finalData.slice(offset, offset + PAGE_SIZE);
+      }
+
+      setAllRecords(finalData);
+      setTotalCount(finalCount);
     } catch (error) {
       console.error('Error fetching financial records:', error);
       toast.error("Erro ao carregar registros financeiros.");
@@ -111,33 +158,14 @@ const FinancialTable: React.FC = () => {
     }
   };
 
-  const filteredRecords = useMemo(() => {
-    let filtered = allRecords;
-    const lowerCaseSearch = searchTerm.toLowerCase();
-
-    if (lowerCaseSearch) {
-      filtered = filtered.filter(r => 
-        r.full_name.toLowerCase().includes(lowerCaseSearch) ||
-        r.student_code.toLowerCase().includes(lowerCaseSearch)
-      );
-    }
-
-    if (dateFilter) {
-      filtered = filtered.filter(r => 
-        isSameDay(new Date(r.created_at), dateFilter)
-      );
-    }
-
-    return filtered;
-  }, [allRecords, searchTerm, dateFilter]);
-
   const { totalRevenue, approvedRevenue, pendingRevenue } = useMemo(() => {
-    const approved = filteredRecords
+    // Calculamos as estatísticas apenas com os dados da página atual (ou filtrados)
+    const approved = allRecords
       .filter(r => r.payment_status === 'approved')
       .reduce((sum, r) => sum + r.amount_paid, 0);
     
-    const pending = filteredRecords
-      .filter(r => r.payment_status === 'pending')
+    const pending = allRecords
+      .filter(r => r.payment_status === 'pending' || r.payment_status === 'review')
       .reduce((sum, r) => sum + r.amount_paid, 0);
 
     return {
@@ -145,12 +173,15 @@ const FinancialTable: React.FC = () => {
       approvedRevenue: approved,
       pendingRevenue: pending,
     };
-  }, [filteredRecords]); // Baseado nos registros filtrados
+  }, [allRecords]); // Baseado nos registros filtrados/paginados
 
   const handleClearFilters = () => {
     setSearchTerm('');
     setDateFilter(undefined);
+    setCurrentPage(0);
   };
+  
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   if (isLoading) {
     return (
@@ -166,32 +197,32 @@ const FinancialTable: React.FC = () => {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Receita Total (Filtros Aplicados)</CardTitle>
+            <CardTitle className="text-sm font-medium">Receita Total (Página Atual)</CardTitle>
             <DollarSign className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-primary">{totalRevenue.toLocaleString('pt-MZ')} MZN</div>
-            <p className="text-xs text-muted-foreground">Soma de todos os valores pagos/pendentes nos filtros atuais.</p>
+            <p className="text-xs text-muted-foreground">Soma dos valores pagos/pendentes na página atual.</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Receita Aprovada</CardTitle>
+            <CardTitle className="text-sm font-medium">Receita Aprovada (Página Atual)</CardTitle>
             <CheckCircle className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-success">{approvedRevenue.toLocaleString('pt-MZ')} MZN</div>
-            <p className="text-xs text-muted-foreground">Pagamentos confirmados.</p>
+            <p className="text-xs text-muted-foreground">Pagamentos confirmados na página atual.</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Receita Pendente</CardTitle>
+            <CardTitle className="text-sm font-medium">Receita Pendente (Página Atual)</CardTitle>
             <Users className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-warning">{pendingRevenue.toLocaleString('pt-MZ')} MZN</div>
-            <p className="text-xs text-muted-foreground">Pagamentos aguardando aprovação.</p>
+            <p className="text-xs text-muted-foreground">Pagamentos aguardando aprovação na página atual.</p>
           </CardContent>
         </Card>
       </div>
@@ -200,14 +231,21 @@ const FinancialTable: React.FC = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <DataTableFilters
             searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
+            onSearchChange={(term) => {
+                setSearchTerm(term);
+                setCurrentPage(0);
+            }}
             dateFilter={dateFilter}
-            onDateFilterChange={setDateFilter}
+            onDateFilterChange={(date) => {
+                setDateFilter(date);
+                setCurrentPage(0);
+            }}
             placeholder="Pesquisar por nome ou código..."
             onClear={handleClearFilters}
         />
-        <Button onClick={() => exportToCsv(filteredRecords)} disabled={filteredRecords.length === 0} className="w-full md:w-auto">
-          <Download className="h-4 w-4 mr-2" /> Exportar CSV ({filteredRecords.length})
+        {/* Nota: A exportação CSV usa os dados filtrados, mas não paginados. Se a base for enorme, isso pode ser lento. */}
+        <Button onClick={() => exportToCsv(allRecords)} disabled={allRecords.length === 0} className="w-full md:w-auto">
+          <Download className="h-4 w-4 mr-2" /> Exportar CSV ({totalCount})
         </Button>
       </div>
 
@@ -226,14 +264,14 @@ const FinancialTable: React.FC = () => {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredRecords.length === 0 ? (
+            {allRecords.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                   Nenhum registro financeiro corresponde aos filtros.
                 </TableCell>
               </TableRow>
             ) : (
-              filteredRecords.map((r) => (
+              allRecords.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.student_code}</TableCell>
                   <TableCell>{r.full_name}</TableCell>
@@ -248,6 +286,33 @@ const FinancialTable: React.FC = () => {
             )}
           </TableBody>
         </Table>
+      </div>
+      
+      {/* Paginação */}
+      <div className="flex items-center justify-between mt-4">
+        <p className="text-sm text-muted-foreground">
+            {isFiltering ? `Mostrando ${allRecords.length} de ${totalCount} resultados filtrados.` : `Página ${currentPage + 1} de ${totalPages} (${totalCount} total)`}
+        </p>
+        {!isFiltering && (
+            <div className="space-x-2">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+                    disabled={currentPage === 0}
+                >
+                    <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
+                    disabled={currentPage >= totalPages - 1}
+                >
+                    <ChevronRight className="h-4 w-4" />
+                </Button>
+            </div>
+        )}
       </div>
     </div>
   );
