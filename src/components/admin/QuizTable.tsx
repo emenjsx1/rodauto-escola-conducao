@@ -1,19 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Edit, Trash2, PlusCircle, CheckCircle } from 'lucide-react';
+import { Loader2, Edit, Trash2, PlusCircle, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQuizQuestions, QuizQuestion } from '@/hooks/use-quiz-questions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import QuizForm, { QuizFormData } from './QuizForm';
 import { Badge } from '@/components/ui/badge';
 
+const PAGE_SIZE = 10;
+
 const QuizTable: React.FC = () => {
-  const { questions, isLoading, refetch } = useQuizQuestions();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuizQuestion | undefined>(undefined);
+  
+  // Estados de Paginação
+  const [currentPage, setCurrentPage] = useState(0);
+  
+  // Usamos o hook com paginação
+  const { questions, isLoading, refetch, totalCount } = useQuizQuestions(undefined, currentPage, PAGE_SIZE);
 
   const handleSave = async (data: QuizFormData) => {
     setIsSubmitting(true);
@@ -70,6 +77,8 @@ const QuizTable: React.FC = () => {
     setEditingQuestion(question);
     setIsModalOpen(true);
   };
+  
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   if (isLoading) {
     return (
@@ -147,6 +156,31 @@ const QuizTable: React.FC = () => {
             )}
           </TableBody>
         </Table>
+      </div>
+      
+      {/* Paginação */}
+      <div className="flex items-center justify-between mt-4">
+        <p className="text-sm text-muted-foreground">
+            Página {currentPage + 1} de {totalPages} ({totalCount} total)
+        </p>
+        <div className="space-x-2">
+            <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+                disabled={currentPage === 0}
+            >
+                <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
+                disabled={currentPage >= totalPages - 1}
+            >
+                <ChevronRight className="h-4 w-4" />
+            </Button>
+        </div>
       </div>
     </div>
   );

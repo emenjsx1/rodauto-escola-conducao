@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Edit, PlusCircle, Calendar as CalendarIcon, Trash2 } from 'lucide-react';
+import { Loader2, Edit, PlusCircle, Calendar as CalendarIcon, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import ClassForm, { ClassFormData } from './ClassForm';
 import { Badge } from '@/components/ui/badge';
@@ -31,51 +31,62 @@ const getClassStatusBadge = (status: ClassData['status']) => {
   }
 };
 
+const PAGE_SIZE = 10;
+
 const ClassesTable: React.FC = () => {
   const [classes, setClasses] = useState<ClassRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingClass, setEditingClass] = useState<ClassRecord | undefined>(undefined);
+  
+  // Estados de Paginação
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
-    fetchClasses();
-  }, []);
+    fetchClasses(currentPage);
+  }, [currentPage]);
 
-  const fetchClasses = async () => {
+  const fetchClasses = async (page: number) => {
     setIsLoading(true);
+    const offset = page * PAGE_SIZE;
+
     try {
-      // Busca aulas e faz JOIN com a tabela enrollments para obter nome, código e CATEGORIA do aluno
-      const { data: classesData, error: classesError } = await supabase
+      // 1. Busca aulas paginadas e faz JOIN com a tabela enrollments
+      const { data: classesData, error: classesError, count } = await supabase
         .from('classes')
         .select(`
             *,
             enrollments (full_name, student_code, category)
-        `)
-        .order('class_date', { ascending: true });
+        `, { count: 'exact' })
+        .order('class_date', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
 
       if (classesError) throw classesError;
-
+      
       const enrollmentIds = classesData.map(c => c.enrollment_id);
       
-      // Busca a contagem de aulas concluídas para todos os alunos envolvidos
-      const { data: allClasses, error: allClassesError } = await supabase
-        .from('classes')
-        .select('enrollment_id, class_type, status')
-        .in('enrollment_id', enrollmentIds)
-        .eq('status', 'concluida');
+      // 2. Busca a contagem de aulas concluídas APENAS para os alunos na página atual
+      let theoreticalCounts: Record<string, number> = {};
+      
+      if (enrollmentIds.length > 0) {
+          const { data: allClasses, error: allClassesError } = await supabase
+              .from('classes')
+              .select('enrollment_id, class_type, status')
+              .in('enrollment_id', enrollmentIds)
+              .eq('status', 'concluida');
 
-      if (allClassesError) throw allClassesError;
+          if (allClassesError) throw allClassesError;
 
-      const theoreticalCounts = allClasses.reduce((acc, c) => {
-          if (c.class_type === 'teorica') {
-              acc[c.enrollment_id] = (acc[c.enrollment_id] || 0) + 1;
-          }
-          return acc;
-      }, {} as Record<string, number>);
+          allClasses.forEach(c => {
+              if (c.class_type === 'teorica') {
+                  theoreticalCounts[c.enrollment_id] = (theoreticalCounts[c.enrollment_id] || 0) + 1;
+              }
+          });
+      }
 
-
-      // Mapeia os dados para o formato ClassRecord
+      // 3. Mapeia os dados para o formato ClassRecord
       const records: ClassRecord[] = classesData.map((item: any) => ({
         ...item,
         full_name: item.enrollments.full_name,
@@ -85,6 +96,7 @@ const ClassesTable: React.FC = () => {
       }));
 
       setClasses(records);
+      setTotalCount(count || 0);
     } catch (error) {
       console.error('Erro ao carregar aulas:', error);
       toast.error("Erro ao carregar a lista de aulas.");
@@ -122,7 +134,7 @@ const ClassesTable: React.FC = () => {
         toast.success("Aula agendada com sucesso!");
       }
       
-      fetchClasses();
+      fetchClasses(currentPage);
       setIsModalOpen(false);
       setEditingClass(undefined);
     } catch (error) {
@@ -144,7 +156,7 @@ const ClassesTable: React.FC = () => {
 
       if (error) throw error;
       toast.success("Aula deletada com sucesso!");
-      fetchClasses();
+      fetchClasses(currentPage);
     } catch (error) {
       console.error('Erro ao deletar aula:', error);
       toast.error("Erro ao deletar a aula.");
@@ -155,6 +167,8 @@ const ClassesTable: React.FC = () => {
     setEditingClass(classRecord);
     setIsModalOpen(true);
   };
+  
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   if (isLoading) {
     return (
@@ -255,6 +269,31 @@ const ClassesTable: React.FC = () => {
             )}
           </TableBody>
         </Table>
+      </div>
+      
+      {/* Paginação */}
+      <div className="flex items-center justify-between mt-4">
+        <p className="text-sm text-muted-foreground">
+            Página {currentPage + 1} de {totalPages} ({totalCount} total)
+        </p>
+        <div className="space-x-2">
+            <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+                disabled={currentPage === 0}
+            >
+                <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
+                disabled={currentPage >= totalPages - 1}
+            >
+                <ChevronRight className="h-4 w-4" />
+            </Button>
+        </div>
       </div>
     </div>
   );
