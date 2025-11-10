@@ -19,8 +19,16 @@ export async function sendNotificationEmail(payload: EmailPayload): Promise<bool
         });
 
         if (error) {
-            console.error('Edge Function Error:', error);
-            toast.error("Erro ao enviar notificação por e-mail.");
+            console.error('Edge Function Invocation Error:', error);
+            toast.error("Erro ao enviar notificação por e-mail (Falha na Invocação).");
+            return false;
+        }
+        
+        // Verifica se a Edge Function retornou um erro no corpo (status 500, mas erro capturado)
+        if (data && data.error) {
+            console.error('Edge Function Internal Error:', data.error);
+            // Exibe a mensagem de erro detalhada retornada pela Edge Function
+            toast.error(`Erro no envio: ${data.error.substring(0, 100)}...`);
             return false;
         }
         
