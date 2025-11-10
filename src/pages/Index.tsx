@@ -33,8 +33,12 @@ const Index = () => {
             A RODAUTO é a sua escola de condução de excelência em Moçambique.
           </p>
           <Link to="/inscricao">
-            {/* Botão Primário (Vermelho) */}
-            <Button size="lg" className="bg-primary text-primary-foreground text-base px-6 py-5 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary-hover">
+            {/* Botão Primário (Branco com texto primário) */}
+            <Button 
+              size="lg" 
+              variant="secondary" // Usando secondary para base branca
+              className="bg-white text-primary text-base px-6 py-5 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-gray-100"
+            >
               Fazer Inscrição
             </Button>
           </Link>
