@@ -73,6 +73,29 @@ export function useAdminAuth() {
       }
     });
 
+    // Força a verificação inicial do estado da sessão ao montar o componente
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+        if (!isInitialCheckDone) {
+            if (session?.user) {
+                const user = session.user;
+                const isAdmin = await checkAdminStatus(user.id);
+                if (isAdmin) {
+                    setAuthState({
+                        isAuthenticated: true,
+                        user: { id: user.id, email: user.email || 'N/A' },
+                        isAdmin: true,
+                    });
+                } else {
+                    await supabase.auth.signOut();
+                    setAuthState(getInitialAuthState());
+                }
+            }
+            setIsReady(true);
+            isInitialCheckDone = true;
+        }
+    });
+
+
     return () => subscription.unsubscribe();
   }, []); // Dependências vazias para rodar apenas na montagem
 
