@@ -23,46 +23,49 @@ export function useAdminStats() {
     setError(null);
     
     try {
-      // 1. Total de Alunos (Total de Inscrições)
-      const { count: totalStudents, error: totalError } = await supabase
-        .from('enrollments')
-        .select('*', { count: 'exact', head: true });
+      const [
+        { count: totalStudents, error: totalError },
+        { count: approvedPayments, error: approvedError },
+        { count: pendingPayments, error: pendingError },
+        { count: inCourse, error: inCourseError },
+        { count: pendingExamRequests, error: examRequestError },
+      ] = await Promise.all([
+        // 1. Total de Alunos (Total de Inscrições)
+        supabase
+          .from('enrollments')
+          .select('*', { count: 'exact', head: true }),
 
-      if (totalError) throw totalError;
+        // 2. Pagamentos Aprovados
+        supabase
+          .from('enrollments')
+          .select('*', { count: 'exact', head: true })
+          .eq('payment_status', 'approved'),
 
-      // 2. Pagamentos Aprovados
-      const { count: approvedPayments, error: approvedError } = await supabase
-        .from('enrollments')
-        .select('*', { count: 'exact', head: true })
-        .eq('payment_status', 'approved');
+        // 3. Pagamentos Pendentes (Review ou Pending)
+        supabase
+          .from('enrollments')
+          .select('*', { count: 'exact', head: true })
+          .in('payment_status', ['pending', 'review']),
 
-      if (approvedError) throw approvedError;
+        // 4. Alunos em Curso
+        supabase
+          .from('enrollments')
+          .select('*', { count: 'exact', head: true })
+          .eq('payment_approved', true)
+          .eq('final_status', 'em_curso'),
+          
+        // 5. Pedidos de Exame Pendentes
+        supabase
+          .from('exam_requests')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'pending'),
+      ]);
 
-      // 3. Pagamentos Pendentes (Review ou Pending)
-      const { count: pendingPayments, error: pendingError } = await supabase
-        .from('enrollments')
-        .select('*', { count: 'exact', head: true })
-        .in('payment_status', ['pending', 'review']);
-
-      if (pendingError) throw pendingError;
-
-      // 4. Alunos em Curso (Assumindo que pagamento aprovado e status final 'em_curso' ou null)
-      const { count: inCourse, error: inCourseError } = await supabase
-        .from('enrollments')
-        .select('*', { count: 'exact', head: true })
-        .eq('payment_approved', true)
-        .eq('final_status', 'em_curso');
-
-      if (inCourseError) throw inCourseError;
-      
-      // 5. Pedidos de Exame Pendentes
-      const { count: pendingExamRequests, error: examRequestError } = await supabase
-        .from('exam_requests')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending');
-
-      if (examRequestError) throw examRequestError;
-
+      // Check for errors after parallel execution
+      if (totalError || approvedError || pendingError || inCourseError || examRequestError) {
+          console.error('One or more Supabase queries failed:', { totalError, approvedError, pendingError, inCourseError, examRequestError });
+          throw new Error("Falha ao buscar uma ou mais estatísticas.");
+      }
 
       setStats({
         totalStudents: totalStudents || 0,
