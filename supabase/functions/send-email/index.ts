@@ -41,7 +41,6 @@ serve(async (req) => {
     
     if (!RESEND_API_KEY) {
         console.error('RESEND_API_KEY is not set in Supabase secrets.');
-        // Retorna 400 se a configuração estiver faltando, pois é um erro de ambiente/configuração
         return new Response(
             JSON.stringify({ error: 'Email service not configured (RESEND_API_KEY missing).' }),
             { status: 400, headers: corsHeaders }
@@ -59,6 +58,7 @@ serve(async (req) => {
         },
         body: JSON.stringify({
             // IMPORTANTE: Substitua 'onboarding@resend.dev' pelo seu endereço de e-mail verificado na Resend.
+            // Se você não tem um domínio verificado, use um endereço de e-mail que você possa verificar.
             from: 'Rodauto <onboarding@resend.dev>', 
             to: [to],
             subject: subject,
