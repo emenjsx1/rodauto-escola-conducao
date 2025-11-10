@@ -32,10 +32,10 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
 
   useEffect(() => {
     if (isReady && !isAuthenticated) {
-      // Se não estiver pronto ou não autenticado, redireciona para a página de login
+      // Redireciona para a página de login se não estiver autenticado após a verificação inicial
       navigate('/admin', { replace: true });
-      // O toast de erro já é disparado pelo hook se o login falhar ou se não for admin
     }
+    // Dependências: isReady e isAuthenticated (do useAdminAuth)
   }, [isAuthenticated, isReady, navigate]);
 
   const handleLogout = () => {
@@ -53,7 +53,6 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children, title, description 
   }
   
   // 2. Se estiver pronto, mas não autenticado, o useEffect já disparou o redirecionamento.
-  // Retornamos null para evitar renderizar o layout incompleto.
   if (!isAuthenticated) {
       return null;
   }
