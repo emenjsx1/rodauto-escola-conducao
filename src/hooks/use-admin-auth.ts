@@ -26,7 +26,7 @@ export function useAdminAuth() {
         .select('user_id')
         .eq('user_id', userId)
         .eq('is_active', true)
-        .limit(1); // Usando limit(1) em vez de single() para evitar 406
+        .limit(1);
 
       return data && data.length > 0;
     } catch (error) {
@@ -37,67 +37,54 @@ export function useAdminAuth() {
 
   // Monitora o estado de autenticação do Supabase
   useEffect(() => {
-    let isInitialCheckDone = false;
+    let isMounted = true;
+    
+    const handleSession = async (session: any | null) => {
+        if (!isMounted) return;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      
-      if (session?.user) {
-        const user = session.user;
-        const isAdmin = await checkAdminStatus(user.id);
-        
-        if (isAdmin) {
-            setAuthState({
-                isAuthenticated: true,
-                user: { id: user.id, email: user.email || 'N/A' },
-                isAdmin: true,
-            });
-        } else {
-            // Se logou, mas não é admin, desloga imediatamente
-            if (event !== 'SIGNED_OUT') { // Evita loop se já estiver deslogando
+        if (session?.user) {
+            const user = session.user;
+            const isAdmin = await checkAdminStatus(user.id);
+            
+            if (!isMounted) return;
+
+            if (isAdmin) {
+                setAuthState({
+                    isAuthenticated: true,
+                    user: { id: user.id, email: user.email || 'N/A' },
+                    isAdmin: true,
+                });
+            } else {
+                // Se logou, mas não é admin, desloga imediatamente
                 await supabase.auth.signOut();
-            }
-            setAuthState(getInitialAuthState());
-            if (event === 'SIGNED_IN') {
+                setAuthState(getInitialAuthState());
                 toast.error("Acesso negado. Você não é um administrador.");
             }
+        } else {
+            setAuthState(getInitialAuthState());
         }
+        
+        // Garante que isReady seja definido após a primeira verificação de estado
+        setIsReady(true);
+    };
 
-      } else {
-        setAuthState(getInitialAuthState());
-      }
-      
-      // Garante que isReady seja definido após a primeira verificação de estado
-      if (!isInitialCheckDone) {
-          setIsReady(true);
-          isInitialCheckDone = true;
-      }
+    // 1. Verifica a sessão inicial
+    supabase.auth.getSession().then(({ data: { session } }) => {
+        handleSession(session);
     });
 
-    // Força a verificação inicial do estado da sessão ao montar o componente
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-        if (!isInitialCheckDone) {
-            if (session?.user) {
-                const user = session.user;
-                const isAdmin = await checkAdminStatus(user.id);
-                if (isAdmin) {
-                    setAuthState({
-                        isAuthenticated: true,
-                        user: { id: user.id, email: user.email || 'N/A' },
-                        isAdmin: true,
-                    });
-                } else {
-                    await supabase.auth.signOut();
-                    setAuthState(getInitialAuthState());
-                }
-            }
-            setIsReady(true);
-            isInitialCheckDone = true;
+    // 2. Configura o listener para mudanças futuras
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') {
+            handleSession(session);
         }
     });
 
-
-    return () => subscription.unsubscribe();
-  }, []); // Dependências vazias para rodar apenas na montagem
+    return () => {
+        isMounted = false;
+        subscription.unsubscribe();
+    };
+  }, []);
 
   const login = async (email: string, password: string) => {
     try {
@@ -108,6 +95,7 @@ export function useAdminAuth() {
 
       if (error) throw error;
       
+      // O onAuthStateChange cuidará da verificação de admin e setAuthState
       return true;
 
     } catch (err: any) {
@@ -119,7 +107,6 @@ export function useAdminAuth() {
 
   const logout = async () => {
     await supabase.auth.signOut();
-    // O onAuthStateChange cuidará de setAuthState e toast.info
   };
 
   return {
