@@ -20,8 +20,12 @@ export async function sendNotificationEmail(payload: EmailPayload): Promise<bool
 
         if (error) {
             console.error('Edge Function Invocation Error:', error);
-            // Exibe a mensagem de erro do Supabase Functions
-            toast.error(`Erro ao enviar notificação por e-mail: ${error.message}`); 
+            // Se o erro for um FunctionsHttpError (status não 2xx), tentamos extrair a mensagem de erro.
+            if ('context' in error && error.context?.body?.error) {
+                toast.error(`Erro no envio (EF): ${error.context.body.error.substring(0, 100)}...`);
+            } else {
+                toast.error(`Erro ao enviar notificação por e-mail: ${error.message}`); 
+            }
             return false;
         }
         
