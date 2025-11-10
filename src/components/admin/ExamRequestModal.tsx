@@ -106,23 +106,48 @@ const ExamRequestModal: React.FC<ExamRequestModalProps> = ({ request, isOpen, on
 
       // 3. Enviar Notificação por E-mail
       const studentEmail = request.enrollment.email;
-      const subject = actionType === 'approve' 
-          ? `RODAUTO: Exame ${request.exam_type.toUpperCase()} APROVADO!`
-          : `RODAUTO: Exame ${request.exam_type.toUpperCase()} RECUSADO`;
+      const examTypeLabel = request.exam_type === 'teorico' ? 'Teórico' : 'Prático';
       
-      let body = `Olá ${request.enrollment.full_name.split(' ')[0]},\n\n`;
+      let subject: string;
+      let body: string;
       
       if (actionType === 'approve') {
-          body += `Sua solicitação para o Exame ${request.exam_type.toUpperCase()} foi APROVADA.\n`;
-          body += `Detalhes do Exame:\n`;
-          body += `Data: ${format(scheduledDate!, 'dd/MM/yyyy', { locale: ptBR })}\n`;
-          body += `Hora: ${scheduledTime}\n`;
-          body += `Local: ${scheduledLocation}\n\n`;
-          body += `Por favor, prepare-se e chegue com antecedência.`;
+          subject = `✅ RODAUTO: Exame ${examTypeLabel} APROVADO e MARCADO!`;
+          body = `
+Olá ${request.enrollment.full_name.split(' ')[0]},
+
+Sua solicitação para o Exame ${examTypeLabel} foi APROVADA e AGENDADA!
+
+Detalhes do Agendamento:
+- Tipo de Exame: ${examTypeLabel}
+- Data: ${format(scheduledDate!, 'dd/MM/yyyy', { locale: ptBR })}
+- Hora: ${scheduledTime}
+- Local: ${scheduledLocation}
+
+Observações do Administrador:
+${adminResponse || 'N/A'}
+
+Por favor, chegue ao local com pelo menos 30 minutos de antecedência.
+
+Atenciosamente,
+Equipe Rodauto
+          `.trim();
       } else {
-          body += `Sua solicitação para o Exame ${request.exam_type.toUpperCase()} foi RECUSADA.\n`;
-          body += `Motivo: ${adminResponse || 'Entre em contato com a secretaria para mais detalhes.'}\n\n`;
-          body += `Verifique os requisitos de aulas e pagamento no Portal do Aluno.`;
+          subject = `❌ RODAUTO: Exame ${examTypeLabel} RECUSADO`;
+          body = `
+Olá ${request.enrollment.full_name.split(' ')[0]},
+
+Sua solicitação para o Exame ${examTypeLabel} foi RECUSADA.
+
+Motivo da Recusa:
+${adminResponse || 'Entre em contato com a secretaria para mais detalhes.'}
+
+Ação Necessária:
+Verifique os requisitos de aulas e pagamento no Portal do Aluno (${window.location.origin}/aluno) e envie uma nova solicitação quando estiver pronto.
+
+Atenciosamente,
+Equipe Rodauto
+          `.trim();
       }
       
       await sendNotificationEmail({ to: studentEmail, subject, body });

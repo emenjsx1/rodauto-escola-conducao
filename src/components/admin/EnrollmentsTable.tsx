@@ -117,10 +117,31 @@ const EnrollmentsTable: React.FC = () => {
 
       // 1. Envio de E-mail
       if (newStatus === 'approved') {
+          const emailBody = `
+Olá ${enrollment.full_name.split(' ')[0]},
+
+Temos o prazer de informar que o seu pagamento para a inscrição na Rodauto foi APROVADO!
+
+Detalhes da Inscrição:
+- Código de Estudante: ${enrollment.student_code}
+- Categoria: ${enrollment.category}
+- Valor Pago: ${enrollment.amount_paid.toLocaleString('pt-MZ')} MZN
+
+Próximos Passos:
+1. Acesse o Portal do Aluno: ${window.location.origin}/aluno
+2. Use o seu Código de Estudante (${enrollment.student_code}) para entrar.
+3. Comece a registrar suas aulas e a acompanhar seu progresso.
+
+Parabéns e bem-vindo(a) à Rodauto!
+
+Atenciosamente,
+Equipe Rodauto
+          `.trim();
+          
           await sendNotificationEmail({
               to: enrollment.email,
-              subject: `RODAUTO: Pagamento Aprovado - Código ${enrollment.student_code}`,
-              body: `Olá ${enrollment.full_name},\n\nO seu pagamento foi aprovado com sucesso! Você já pode aceder ao Portal do Aluno (${window.location.origin}/aluno) para começar a agendar suas aulas e acompanhar seu progresso. Seu código de estudante é: ${enrollment.student_code}.`,
+              subject: `✅ RODAUTO: Pagamento Aprovado - Código ${enrollment.student_code}`,
+              body: emailBody,
           });
           
           // 2. Envio de Notificação Pushcut (para o administrador)
@@ -134,10 +155,25 @@ const EnrollmentsTable: React.FC = () => {
           });
           
       } else if (newStatus === 'rejected') {
+          const emailBody = `
+Olá ${enrollment.full_name.split(' ')[0]},
+
+Lamentamos informar que o seu comprovante de pagamento para a inscrição na Rodauto foi REJEITADO.
+
+Detalhes da Inscrição:
+- Código de Estudante: ${enrollment.student_code}
+
+Ação Necessária:
+Por favor, entre em contato com a secretaria da Rodauto o mais rápido possível para verificar o comprovante e resolver a situação.
+
+Atenciosamente,
+Equipe Rodauto
+          `.trim();
+          
           await sendNotificationEmail({
               to: enrollment.email,
-              subject: `RODAUTO: Pagamento Rejeitado - Código ${enrollment.student_code}`,
-              body: `Olá ${enrollment.full_name},\n\nO seu comprovante de pagamento foi rejeitado. Por favor, entre em contato com a secretaria da Rodauto para resolver a situação.`,
+              subject: `❌ RODAUTO: Pagamento Rejeitado - Código ${enrollment.student_code}`,
+              body: emailBody,
           });
           
           // 2. Envio de Notificação Pushcut (para o administrador)
