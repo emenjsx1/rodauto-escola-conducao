@@ -1,7 +1,6 @@
 import React from "react";
 import Header from "./Header";
 import Footer from "./Footer";
-import { MadeWithDyad } from "./made-with-dyad";
 import VirtualAssistant from "./VirtualAssistant"; // Importando o assistente
 
 interface LayoutProps {
@@ -18,7 +17,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <Footer />
       
       {/* Floating Components */}
-      <MadeWithDyad />
       <VirtualAssistant /> {/* Adicionando o assistente virtual */}
     </div>
   );
