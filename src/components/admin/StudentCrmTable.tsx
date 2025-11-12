@@ -4,11 +4,13 @@ import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Edit, DollarSign, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, Edit, DollarSign, ChevronLeft, ChevronRight, Phone, CheckCircle, XCircle } from 'lucide-react';
 import { EnrollmentData } from '@/hooks/use-student-enrollment';
 import EditStudentStatus from './EditStudentStatus';
 import DataTableFilters from './DataTableFilters';
 import { isSameDay, format } from 'date-fns';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
 const getStatusBadge = (status: string | null) => {
   if (!status || status === 'pending') {
@@ -29,14 +31,16 @@ const getStatusBadge = (status: string | null) => {
   return <Badge variant="outline">N/A</Badge>;
 };
 
-// Estendendo o tipo para incluir os campos de pagamento necessários e contagem de aulas
+// Estendendo o tipo para incluir os campos de pagamento necessários, contagem de aulas e novos campos
 interface CrmEnrollmentData extends EnrollmentData {
     total_price: number;
     amount_paid: number;
     payment_option: 'total' | 'parcelas';
     theoretical_classes_count: number;
     practical_classes_count: number;
-    start_date: string | null; // Adicionado
+    start_date: string | null;
+    phone: string; // Adicionado
+    phone_confirmed: boolean; // Adicionado
 }
 
 const PAGE_SIZE = 10;
@@ -46,6 +50,7 @@ const StudentCrmTable: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<CrmEnrollmentData | null>(null);
+  const [isUpdatingPhone, setIsUpdatingPhone] = useState<string | null>(null);
 
   // Estados de Paginação e Filtro
   const [searchTerm, setSearchTerm] = useState('');
@@ -66,10 +71,9 @@ const StudentCrmTable: React.FC = () => {
       let query = supabase
         .from('enrollments')
         .select(`
-            id, student_code, full_name, category, payment_status, created_at,
-            theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
-            practical_exam_status, practical_exam_date, practical_exam_score,
-            final_status, total_price, amount_paid, payment_option, start_date
+            *,
+            theoretical_classes_count:classes(count).eq(class_type, 'teorica').eq(status, 'concluida'),
+            practical_classes_count:classes(count).eq(class_type, 'pratica').eq(status, 'concluida')
         `, { count: 'exact' })
         .order('created_at', { ascending: false });
 
@@ -79,10 +83,9 @@ const StudentCrmTable: React.FC = () => {
         query = supabase
             .from('enrollments')
             .select(`
-                id, student_code, full_name, category, payment_status, created_at,
-                theoretical_exam_status, theoretical_exam_date, theoretical_exam_score,
-                practical_exam_status, practical_exam_date, practical_exam_score,
-                final_status, total_price, amount_paid, payment_option, start_date
+                *,
+                theoretical_classes_count:classes(count).eq(class_type, 'teorica').eq(status, 'concluida'),
+                practical_classes_count:classes(count).eq(class_type, 'pratica').eq(status, 'concluida')
             `)
             .order('created_at', { ascending: false });
       } else {
@@ -95,18 +98,18 @@ const StudentCrmTable: React.FC = () => {
 
       if (enrollmentsError) throw enrollmentsError;
 
-      let finalEnrollments = enrollmentsData as EnrollmentData[];
+      let finalEnrollments = enrollmentsData as any[];
       let finalCount = count || 0;
 
       // 1. Filtragem no cliente (se necessário)
       if (search || date) {
         const lowerCaseSearch = search.toLowerCase();
-        finalEnrollments = finalEnrollments.filter(e => 
+        finalEnrollments = finalEnrollments.filter((e: any) => 
             e.full_name.toLowerCase().includes(lowerCaseSearch) ||
             e.student_code.toLowerCase().includes(lowerCaseSearch)
         );
         if (date) {
-            finalEnrollments = finalEnrollments.filter(e => 
+            finalEnrollments = finalEnrollments.filter((e: any) => 
                 isSameDay(new Date(e.created_at), date)
             );
         }
@@ -116,35 +119,12 @@ const StudentCrmTable: React.FC = () => {
         finalEnrollments = finalEnrollments.slice(offset, offset + PAGE_SIZE);
       }
       
-      // 2. Buscar contagem de aulas APENAS para os alunos na página atual
-      const enrollmentIds = finalEnrollments.map(e => e.id);
-      
-      let theoreticalCounts: Record<string, number> = {};
-      let practicalCounts: Record<string, number> = {};
-
-      if (enrollmentIds.length > 0) {
-          const { data: classesData, error: classesError } = await supabase
-              .from('classes')
-              .select('enrollment_id, class_type, status')
-              .in('enrollment_id', enrollmentIds)
-              .eq('status', 'concluida');
-
-          if (classesError) throw classesError;
-
-          classesData.forEach(c => {
-              if (c.class_type === 'teorica') {
-                  theoreticalCounts[c.enrollment_id] = (theoreticalCounts[c.enrollment_id] || 0) + 1;
-              } else if (c.class_type === 'pratica') {
-                  practicalCounts[c.enrollment_id] = (practicalCounts[c.enrollment_id] || 0) + 1;
-              }
-          });
-      }
-
-      // 3. Combinar dados
+      // 2. Combinar dados e extrair contagens
       const combinedData: CrmEnrollmentData[] = finalEnrollments.map((e: any) => ({
           ...e,
-          theoretical_classes_count: theoreticalCounts[e.id] || 0,
-          practical_classes_count: practicalCounts[e.id] || 0,
+          // Supabase retorna a contagem como um array de objetos { count: N }
+          theoretical_classes_count: e.theoretical_classes_count[0]?.count || 0,
+          practical_classes_count: e.practical_classes_count[0]?.count || 0,
       })) as CrmEnrollmentData[];
 
       setAllStudents(combinedData);
@@ -168,9 +148,11 @@ const StudentCrmTable: React.FC = () => {
       prev.map(s => s.id === updatedEnrollment.id ? { 
         ...s, 
         ...updatedEnrollment,
-        // Mantemos as contagens de aulas, pois elas não são atualizadas pelo modal de status
+        // Mantemos as contagens de aulas e outros campos que não são atualizados pelo modal de status
         theoretical_classes_count: s.theoretical_classes_count,
         practical_classes_count: s.practical_classes_count,
+        phone: s.phone,
+        phone_confirmed: s.phone_confirmed,
       } as CrmEnrollmentData : s)
     );
     setSelectedStudent(prev => prev ? { 
@@ -179,7 +161,34 @@ const StudentCrmTable: React.FC = () => {
         // Mantemos as contagens de aulas
         theoretical_classes_count: prev.theoretical_classes_count,
         practical_classes_count: prev.practical_classes_count,
+        phone: prev.phone,
+        phone_confirmed: prev.phone_confirmed,
     } as CrmEnrollmentData : null);
+  };
+  
+  const handleTogglePhoneConfirmed = async (student: CrmEnrollmentData, checked: boolean) => {
+    setIsUpdatingPhone(student.id);
+    try {
+        const { error } = await supabase
+            .from('enrollments')
+            .update({ phone_confirmed: checked })
+            .eq('id', student.id);
+
+        if (error) throw error;
+
+        toast.success(`Status de contacto atualizado para ${checked ? 'Confirmado' : 'Pendente'}.`);
+        
+        // Atualiza o estado local
+        setAllStudents(prev => 
+            prev.map(s => s.id === student.id ? { ...s, phone_confirmed: checked } as CrmEnrollmentData : s)
+        );
+
+    } catch (error) {
+        console.error('Erro ao atualizar status de telefone:', error);
+        toast.error("Erro ao atualizar status de contacto.");
+    } finally {
+        setIsUpdatingPhone(null);
+    }
   };
   
   const handleClearFilters = () => {
@@ -228,7 +237,7 @@ const StudentCrmTable: React.FC = () => {
           <TableHeader>
             <TableRow>
               <TableHead>Código</TableHead>
-              <TableHead>Nome</TableHead>
+              <TableHead>Nome / Telefone</TableHead>
               <TableHead>Cat.</TableHead>
               <TableHead className="text-center">Pagamento</TableHead>
               <TableHead className="text-right">Valor Pago</TableHead>
@@ -237,7 +246,7 @@ const StudentCrmTable: React.FC = () => {
               <TableHead>Teórico</TableHead>
               <TableHead>Prático</TableHead>
               <TableHead>Status Final</TableHead>
-              <TableHead>Data Início</TableHead>
+              <TableHead className="text-center">Contacto</TableHead>
               <TableHead className="w-[100px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
@@ -260,7 +269,12 @@ const StudentCrmTable: React.FC = () => {
                     return (
                         <TableRow key={student.id}>
                             <TableCell className="font-medium">{student.student_code}</TableCell>
-                            <TableCell>{student.full_name}</TableCell>
+                            <TableCell>
+                                <p className="font-semibold">{student.full_name}</p>
+                                <p className="text-xs text-muted-foreground flex items-center">
+                                    <Phone className="h-3 w-3 mr-1" /> {student.phone}
+                                </p>
+                            </TableCell>
                             <TableCell>Cat. {student.category}</TableCell>
                             <TableCell className="text-center">{paymentDisplay}</TableCell>
                             <TableCell className="text-right font-semibold">
@@ -284,8 +298,24 @@ const StudentCrmTable: React.FC = () => {
                             <TableCell>{getStatusBadge(student.theoretical_exam_status)}</TableCell>
                             <TableCell>{getStatusBadge(student.practical_exam_status)}</TableCell>
                             <TableCell>{getStatusBadge(student.final_status)}</TableCell>
-                            <TableCell className="text-sm">
-                                {student.start_date ? format(new Date(student.start_date), 'dd/MM/yyyy') : 'N/A'}
+                            <TableCell className="text-center">
+                                <div className="flex items-center justify-center">
+                                    <Switch
+                                        checked={student.phone_confirmed}
+                                        onCheckedChange={(checked) => handleTogglePhoneConfirmed(student, checked)}
+                                        disabled={isUpdatingPhone === student.id}
+                                        id={`phone-switch-${student.id}`}
+                                    />
+                                    <label htmlFor={`phone-switch-${student.id}`} className="sr-only">
+                                        {student.phone_confirmed ? 'Confirmado' : 'Pendente'}
+                                    </label>
+                                </div>
+                                <Badge 
+                                    variant={student.phone_confirmed ? 'success' : 'destructive'} 
+                                    className="mt-1 text-xs h-4"
+                                >
+                                    {student.phone_confirmed ? 'Confirmado' : 'Ligar'}
+                                </Badge>
                             </TableCell>
                             <TableCell className="text-right">
                             <Button 
