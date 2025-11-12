@@ -10,6 +10,7 @@ import Cursos from "./pages/Cursos";
 import Inscricao from "./pages/Inscricao";
 import Resultados from "./pages/Resultados";
 import Contactos from "./pages/Contactos";
+import Galeria from "./pages/Galeria"; // Importando a nova página
 import Aluno from "./pages/Aluno";
 import Admin from "./pages/Admin";
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -19,8 +20,8 @@ import QuizManager from "./pages/admin/QuizManager";
 import CoursesManager from "./pages/admin/CoursesManager";
 import Enrollments from "./pages/admin/Enrollments";
 import ClassesManager from "./pages/admin/ClassesManager";
-import ExamRequests from "./pages/admin/ExamRequests"; // Importando a nova página
-import Comunicacao from "./pages/admin/Comunicacao"; // Importando a nova página de comunicação
+import ExamRequests from "./pages/admin/ExamRequests";
+import Comunicacao from "./pages/admin/Comunicacao";
 import StudentDashboard from "./pages/aluno/Dashboard";
 import StudentAulas from "./pages/aluno/Aulas";
 import StudentDocumentos from "./pages/aluno/Documentos";
@@ -48,6 +49,7 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/sobre" element={<Sobre />} />
             <Route path="/cursos" element={<Cursos />} />
+            <Route path="/galeria" element={<Galeria />} /> {/* Nova Rota */}
             <Route path="/inscricao" element={<Inscricao />} />
             <Route path="/resultados" element={<Resultados />} />
             <Route path="/contactos" element={<Contactos />} />
@@ -64,7 +66,7 @@ const App = () => (
           <Route path="/admin/enrollments" element={<Enrollments />} />
           <Route path="/admin/classes-manager" element={<ClassesManager />} />
           <Route path="/admin/exam-requests" element={<ExamRequests />} />
-          <Route path="/admin/comunicacao" element={<Comunicacao />} /> {/* Nova Rota */}
+          <Route path="/admin/comunicacao" element={<Comunicacao />} />
 
           {/* Student Portal Routes (No Layout, uses StudentLayout internally) */}
           <Route path="/aluno/dashboard" element={<StudentDashboard />} />

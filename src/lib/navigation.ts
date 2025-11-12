@@ -2,6 +2,7 @@ export const publicLinks = [
   { href: "/", label: "Home" },
   { href: "/sobre", label: "Sobre Nós" },
   { href: "/cursos", label: "Cursos" },
+  { href: "/galeria", label: "Galeria" }, // NOVO LINK
   { href: "/inscricao", label: "Inscrição" },
   { href: "/resultados", label: "Resultados" },
   { href: "/contactos", label: "Contactos" },

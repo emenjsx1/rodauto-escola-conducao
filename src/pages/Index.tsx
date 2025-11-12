@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Users, BookOpen, Shield, CheckCircle, Clock, TrendingUp, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import TestimonialCard from "@/components/TestimonialCard";
-import GallerySection from "@/components/GallerySection"; // Importando a nova seção
+// import GallerySection from "@/components/GallerySection"; // Removido
 
 const Index = () => {
   return (
@@ -81,10 +81,7 @@ const Index = () => {
         </div>
       </section>
       
-      {/* 4. Galeria de Fotos (NOVA SEÇÃO) */}
-      <GallerySection />
-
-      {/* 5. Testemunhos */}
+      {/* 4. Testemunhos */}
       <section className="container mx-auto py-16">
         <h2 className="text-3xl md:text-4xl font-bold mb-12 font-heading text-center">
           O que dizem os nossos alunos
@@ -108,7 +105,7 @@ const Index = () => {
         </div>
       </section>
 
-      {/* 6. CTA Section (Mantida) */}
+      {/* 5. CTA Section (Mantida) */}
       <section className="bg-primary text-primary-foreground py-16 text-center">
         <div className="container mx-auto">
           <h2 className="text-3xl md:text-4xl font-bold mb-6 font-heading">Pronto para começar?</h2>
