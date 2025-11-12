@@ -10,22 +10,17 @@ import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar as CalendarUI } from '@/components/ui/calendar';
-import { Label } from '@/components/ui/label';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
+// import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'; // Removido
+// import { Textarea } from '@/components/ui/textarea'; // Removido
+// import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'; // Removido
+// import { Calendar as CalendarUI } from '@/components/ui/calendar'; // Removido
+// import { Label } from '@/components/ui/label'; // Removido
+// import { supabase } from '@/integrations/supabase/client'; // Removido
+// import { toast } from 'sonner'; // Removido
 
 // Constantes de Aulas
 const REQUIRED_THEORETICAL_CLASSES = 40;
 const REQUIRED_PRACTICAL_CLASSES = 27;
-
-const EXAM_TYPES: { value: 'teorico' | 'pratico', label: string }[] = [
-    { value: 'teorico', label: 'Exame Teórico' },
-    { value: 'pratico', label: 'Exame Prático' },
-];
 
 const getRequestStatusDisplay = (status: ExamRequest['status']) => {
     switch (status) {
@@ -75,156 +70,7 @@ const ExamRequestItem: React.FC<{ request: ExamRequest }> = ({ request }) => {
     );
 };
 
-const ExamRequestForm: React.FC<{ enrollment: EnrollmentData, counts: { theoretical: number, practical: number }, refetchRequests: () => void }> = ({ enrollment, counts, refetchRequests }) => {
-    const [examType, setExamType] = useState<'teorico' | 'pratico' | ''>('');
-    const [suggestedDate, setSuggestedDate] = useState<Date | undefined>(undefined);
-    const [message, setMessage] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    const isFullyPaid = enrollment.payment_approved && enrollment.amount_paid >= enrollment.total_price;
-    const hasCompletedTheoreticalClasses = counts.theoretical >= REQUIRED_THEORETICAL_CLASSES;
-    const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
-    const hasCompletedPracticalClasses = counts.practical >= REQUIRED_PRACTICAL_CLASSES;
-
-    const canRequestTheoretical = isFullyPaid && hasCompletedTheoreticalClasses;
-    const canRequestPractical = isFullyPaid && theoreticalExamApproved && hasCompletedPracticalClasses;
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!examType) {
-            toast.error("Selecione o tipo de exame.");
-            return;
-        }
-        
-        if (examType === 'teorico' && !canRequestTheoretical) {
-            toast.error("Você não cumpre os requisitos para solicitar o Exame Teórico.");
-            return;
-        }
-        if (examType === 'pratico' && !canRequestPractical) {
-            toast.error("Você não cumpre os requisitos para solicitar o Exame Prático.");
-            return;
-        }
-
-        setIsSubmitting(true);
-
-        try {
-            const payload = {
-                enrollment_id: enrollment.id,
-                exam_type: examType,
-                suggested_date: suggestedDate ? suggestedDate.toISOString() : null,
-                message: message,
-                status: 'pending',
-            };
-
-            const { error } = await supabase
-                .from('exam_requests')
-                .insert(payload);
-
-            if (error) throw error;
-
-            toast.success("Solicitação de exame enviada com sucesso! Aguarde a aprovação do administrador.");
-            
-            // Reset form
-            setExamType('');
-            setSuggestedDate(undefined);
-            setMessage('');
-            
-            refetchRequests();
-
-        } catch (error) {
-            console.error('Erro ao enviar solicitação:', error);
-            toast.error("Erro ao enviar solicitação de exame. Tente novamente.");
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-    
-    const { requests } = useExamRequests();
-    const theoreticalRequestPending = requests.some(r => r.exam_type === 'teorico' && r.status === 'pending');
-    const practicalRequestPending = requests.some(r => r.exam_type === 'pratico' && r.status === 'pending');
-
-    return (
-        <Card className="p-6 shadow-lg">
-            <CardHeader className="p-0 mb-4">
-                <CardTitle className="text-2xl font-heading">Solicitar Novo Exame</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Tipo de Exame */}
-                    <div className="space-y-2">
-                        <Label htmlFor="exam_type">Tipo de Exame</Label>
-                        <Select
-                            value={examType}
-                            onValueChange={(value) => setExamType(value as 'teorico' | 'pratico')}
-                            disabled={isSubmitting}
-                        >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Selecione o Exame" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="teorico" disabled={!canRequestTheoretical || theoreticalRequestPending}>
-                                    Exame Teórico 
-                                    {!canRequestTheoretical && ' (Requisitos Pendentes)'}
-                                    {theoreticalRequestPending && ' (Já Solicitado)'}
-                                </SelectItem>
-                                <SelectItem value="pratico" disabled={!canRequestPractical || practicalRequestPending}>
-                                    Exame Prático 
-                                    {!canRequestPractical && ' (Requisitos Pendentes)'}
-                                    {practicalRequestPending && ' (Já Solicitado)'}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    {/* Data Sugerida */}
-                    <div className="space-y-2">
-                        <Label>Data Sugerida (Opcional)</Label>
-                        <Popover>
-                            <PopoverTrigger asChild disabled={isSubmitting}>
-                                <Button
-                                    variant={"outline"}
-                                    className={cn(
-                                        "w-full justify-start text-left font-normal",
-                                        !suggestedDate && "text-muted-foreground"
-                                    )}
-                                >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {suggestedDate ? format(suggestedDate, "PPP", { locale: ptBR }) : "Selecione a data sugerida"}
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0">
-                                <CalendarUI
-                                    mode="single"
-                                    selected={suggestedDate}
-                                    onSelect={setSuggestedDate}
-                                    initialFocus
-                                    locale={ptBR}
-                                />
-                            </PopoverContent>
-                        </Popover>
-                    </div>
-
-                    {/* Mensagem Opcional */}
-                    <div className="space-y-2">
-                        <Label htmlFor="message">Mensagem Opcional</Label>
-                        <Textarea 
-                            id="message" 
-                            placeholder="Alguma observação para o administrador..." 
-                            value={message}
-                            onChange={(e) => setMessage(e.target.value)}
-                            disabled={isSubmitting}
-                        />
-                    </div>
-
-                    <Button type="submit" className="w-full" disabled={isSubmitting || !examType || theoreticalRequestPending || practicalRequestPending}>
-                        {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
-                        Enviar Solicitação
-                    </Button>
-                </form>
-            </CardContent>
-        </Card>
-    );
-};
+// O componente ExamRequestForm foi removido daqui.
 
 const Exames = () => {
   const { enrollment, isLoading: isLoadingEnrollment } = useStudentEnrollment();
@@ -261,7 +107,7 @@ const Exames = () => {
   return (
     <StudentLayout title="Status dos Exames e Solicitações">
       <p className="text-lg text-muted-foreground mb-8">
-        Acompanhe o seu progresso e solicite seus exames teórico e prático.
+        Acompanhe o seu progresso e o status dos seus exames teórico e prático.
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
@@ -318,24 +164,35 @@ const Exames = () => {
       </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10">
-        {/* Formulário de Solicitação */}
-        <ExamRequestForm 
-            enrollment={enrollment} 
-            counts={counts} 
-            refetchRequests={refetchRequests} 
-        />
+        {/* Formulário de Solicitação (REMOVIDO) */}
+        <Card className="p-6 shadow-lg border-l-4 border-primary bg-primary/5">
+            <CardHeader className="p-0 mb-4">
+                <CardTitle className="text-2xl font-heading flex items-center text-primary">
+                    <Send className="h-6 w-6 mr-2" /> Solicitar Exame
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+                <p className="text-sm text-muted-foreground">
+                    A solicitação de exames é feita diretamente com a administração após a conclusão dos requisitos. 
+                    Por favor, entre em contacto com a secretaria para agendar o seu exame.
+                </p>
+                <Button variant="outline" className="mt-4" onClick={() => window.open('/contactos', '_blank')}>
+                    <Info className="h-4 w-4 mr-2" /> Contactar Secretaria
+                </Button>
+            </CardContent>
+        </Card>
 
         {/* Status das Solicitações */}
         <Card className="p-6 shadow-lg">
             <CardHeader className="p-0 mb-4">
                 <CardTitle className="text-2xl font-heading flex items-center">
-                    <FileText className="h-6 w-6 mr-2 text-primary" /> Histórico de Solicitações
+                    <FileText className="h-6 w-6 mr-2 text-primary" /> Histórico de Agendamentos
                 </CardTitle>
             </CardHeader>
             <CardContent className="p-0 space-y-4 max-h-[400px] overflow-y-auto">
                 {requests.length === 0 ? (
                     <div className="text-center p-4 text-muted-foreground">
-                        Nenhuma solicitação de exame enviada ainda.
+                        Nenhum agendamento de exame encontrado.
                     </div>
                 ) : (
                     requests.map(req => <ExamRequestItem key={req.id} request={req} />)
@@ -344,7 +201,7 @@ const Exames = () => {
         </Card>
       </div>
       
-      {/* Exames Históricos (Mantidos para referência, mas agora focamos nas solicitações) */}
+      {/* Exames Históricos (Mantidos para referência) */}
       <div className="mt-10 p-6 bg-muted rounded-lg">
         <h3 className="font-semibold flex items-center text-foreground mb-3">
             <Info className="h-5 w-5 mr-2" /> Resultados Oficiais (Histórico)

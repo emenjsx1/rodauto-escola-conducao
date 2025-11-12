@@ -7,7 +7,7 @@ import { useStudentClasses, ClassData } from '@/hooks/use-student-classes';
 import { useStudentEnrollment } from '@/hooks/use-student-enrollment';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import ClassRegistrationForm from '@/components/aluno/ClassRegistrationForm';
+// import ClassRegistrationForm from '@/components/aluno/ClassRegistrationForm'; // Removido
 
 const getClassStatusDisplay = (status: ClassData['status']) => {
     switch (status) {
@@ -81,13 +81,17 @@ const Aulas = () => {
   return (
     <StudentLayout title="Minhas Aulas e Agendamentos">
       <div className="space-y-8">
-        <p className="text-muted-foreground">Acompanhe o seu histórico de aulas e registre as aulas que frequentou.</p>
+        <p className="text-muted-foreground">Acompanhe o seu histórico de aulas agendadas e concluídas pela administração.</p>
 
-        {/* Formulário de Registro Manual */}
-        <ClassRegistrationForm 
-            enrollmentId={enrollment.id} 
-            onClassRegistered={refetchClasses} 
-        />
+        {/* Formulário de Registro Manual (REMOVIDO) */}
+        <Card className="p-6 border-l-4 border-primary bg-primary/5">
+            <h3 className="text-xl font-semibold flex items-center text-primary">
+                <BookOpen className="h-5 w-5 mr-2" /> Registro de Aulas
+            </h3>
+            <p className="text-sm text-muted-foreground mt-2">
+                O registro de aulas é feito exclusivamente pela administração/instrutor. Verifique o seu histórico abaixo.
+            </p>
+        </Card>
 
         {/* Próximas Aulas (Agendadas pelo Admin) */}
         <Card>
@@ -106,7 +110,7 @@ const Aulas = () => {
             </CardContent>
         </Card>
 
-        {/* Histórico de Aulas (Concluídas pelo Admin ou Registradas pelo Aluno) */}
+        {/* Histórico de Aulas (Concluídas pelo Admin) */}
         <Card>
             <CardHeader>
                 <CardTitle className="text-xl">Histórico de Aulas Concluídas ({historyClasses.length})</CardTitle>
