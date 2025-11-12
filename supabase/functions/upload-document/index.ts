@@ -26,7 +26,6 @@ serve(async (req) => {
 
     // Inicializa o cliente Supabase com a Service Role Key
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
-    // CORREÇÃO: Usar a variável de ambiente padrão do Supabase
     const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'); 
     
     if (!supabaseUrl || !supabaseServiceRoleKey) {
@@ -55,7 +54,11 @@ serve(async (req) => {
     
     if (uploadError) {
         console.error('Storage Upload Error:', uploadError);
-        throw new Error(uploadError.message);
+        // Retorna a mensagem de erro do Storage para o cliente
+        return new Response(
+            JSON.stringify({ error: `Storage Upload Failed: ${uploadError.message}` }),
+            { status: 500, headers: corsHeaders }
+        );
     }
     
     return new Response(
