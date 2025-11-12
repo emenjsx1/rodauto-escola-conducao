@@ -20,3 +20,18 @@ export const courseCategories = [
   { category: 'D', label: 'Categoria D - Passageiros' },
   { category: 'E', label: 'Categoria E - Reboques' },
 ];
+
+export const mozambiqueCities = [
+    'Maputo',
+    'Matola',
+    'Beira',
+    'Nampula',
+    'Quelimane',
+    'Chimoio',
+    'Tete',
+    'Lichinga',
+    'Pemba',
+    'Xai-Xai',
+    'Inhambane',
+    'Maxixe',
+];

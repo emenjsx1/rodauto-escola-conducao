@@ -7,15 +7,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Loader2, Info } from 'lucide-react';
 import { Course } from '@/hooks/use-courses';
+import { mozambiqueCities } from '@/lib/navigation'; // Importando a lista de cidades
+
+// Definindo o enum de cidades para validação
+const CityEnum = z.enum(mozambiqueCities as [string, ...string[]], {
+    required_error: 'Selecione a cidade.',
+});
 
 // Schema de validação (adaptado)
 export const Step1Schema = z.object({
   nome: z.string().min(3, 'Nome completo é obrigatório.'),
   telefone: z.string().min(8, 'Telefone é obrigatório e deve ter pelo menos 8 dígitos.'),
   email: z.string().email('Email inválido.'),
-  cidade: z.string().min(2, 'Cidade é obrigatória.'),
+  cidade: CityEnum, // Usando o enum de cidades
   categoria: z.enum(['A', 'B', 'C', 'D', 'E'], { required_error: 'Selecione uma categoria.' }),
-  // Nível de experiência removido
   horario: z.enum(['manha', 'tarde', 'noite'], { required_error: 'Selecione um horário.' }),
 });
 
@@ -61,9 +66,24 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
           <Input id="email" type="email" placeholder="seu.email@exemplo.com" {...register('email')} />
           {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
         </div>
+        
+        {/* Campo Cidade (Agora Select) */}
         <div className="space-y-2">
           <Label htmlFor="cidade">Cidade</Label>
-          <Input id="cidade" placeholder="Maputo, Beira, Nampula..." {...register('cidade')} />
+          <Select
+            onValueChange={(value) => setValue('cidade', value as z.infer<typeof CityEnum>, { shouldValidate: true })}
+            defaultValue={getValues('cidade')}
+            disabled={isSubmitting}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Selecione a Cidade" />
+            </SelectTrigger>
+            <SelectContent>
+              {mozambiqueCities.map(city => (
+                <SelectItem key={city} value={city}>{city}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {errors.cidade && <p className="text-sm text-destructive">{errors.cidade.message}</p>}
         </div>
       </div>
@@ -93,7 +113,7 @@ const Step1DadosPessoais: React.FC<Step1DadosPessoaisProps> = ({ onNext, isSubmi
                 Nenhum curso ativo disponível. Por favor, contacte a Rodauto.
             </div>
           )}
-          {errors.categoria && <p className="text-sm text-destructive">{errors.categoria.message}</p>}
+          {errors.categoria && <p className className="text-sm text-destructive">{errors.categoria.message}</p>}
         </div>
 
         <div className="space-y-2">
