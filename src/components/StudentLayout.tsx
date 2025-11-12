@@ -14,10 +14,10 @@ interface StudentLayoutProps {
 
 const navItems = [
   { href: '/aluno/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/aluno/aulas', label: 'Minhas Aulas', icon: BookOpen },
-  { href: '/aluno/quiz', label: 'Simulador de Quiz', icon: HelpCircle }, // Novo item
+  // { href: '/aluno/aulas', label: 'Minhas Aulas', icon: BookOpen }, // Removido
+  { href: '/aluno/quiz', label: 'Simulador de Quiz', icon: HelpCircle },
   { href: '/aluno/exames', label: 'Status dos Exames', icon: TrendingUp },
-  { href: '/aluno/documentos', label: 'Documentos', icon: FileText },
+  // { href: '/aluno/documentos', label: 'Documentos', icon: FileText }, // Removido
 ];
 
 const StudentLayout: React.FC<StudentLayoutProps> = ({ children, title }) => {

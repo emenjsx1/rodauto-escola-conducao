@@ -1,7 +1,6 @@
 import React from 'react';
 import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useStudentAuth } from '@/hooks/use-student-auth';
 import { useStudentEnrollment, EnrollmentData } from '@/hooks/use-student-enrollment';
 import { useStudentClassesCount } from '@/hooks/use-student-classes-count'; // Novo hook
 import { Clock, CheckCircle, XCircle, Calendar, Loader2, TrendingUp, FileText, DollarSign, Info, BookOpen } from 'lucide-react';
@@ -244,20 +243,6 @@ const Dashboard = () => {
             score={enrollment.practical_exam_score} 
           />
         </div>
-
-        {/* Seção de Aulas */}
-        <Card className="mt-8">
-            <CardHeader>
-                <CardTitle className="text-xl flex items-center">
-                    <Calendar className="h-5 w-5 mr-2 text-primary" /> Próximos Agendamentos
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-muted-foreground">
-                    Verifique a página <a href="/aluno/aulas" className="text-primary hover:underline font-medium">Minhas Aulas</a> para ver o seu calendário completo.
-                </p>
-            </CardContent>
-        </Card>
       </div>
     </StudentLayout>
   );
