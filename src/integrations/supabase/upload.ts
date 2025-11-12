@@ -42,7 +42,17 @@ export async function uploadFileViaEdgeFunction(file: File, filePath: string): P
 
         if (error) {
             console.error('Edge Function Error:', error);
-            toast.error("Erro ao fazer upload do documento via Edge Function.");
+            
+            let errorMessage = "Erro ao fazer upload do documento via Edge Function.";
+            
+            // Tenta extrair a mensagem de erro detalhada do corpo da resposta 500
+            if ('context' in error && error.context?.body?.error) {
+                errorMessage = `Erro interno do servidor: ${error.context.body.error}`;
+            } else if (error.message) {
+                errorMessage = `Erro de invocação: ${error.message}`;
+            }
+            
+            toast.error(errorMessage);
             return null;
         }
         
