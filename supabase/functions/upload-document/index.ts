@@ -26,13 +26,13 @@ serve(async (req) => {
 
     // Inicializa o cliente Supabase com a Service Role Key
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
-    // Lendo o secret personalizado SR_KEY
-    const supabaseServiceRoleKey = Deno.env.get('SR_KEY'); 
+    // CORREÇÃO: Usar a variável de ambiente padrão do Supabase
+    const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'); 
     
     if (!supabaseUrl || !supabaseServiceRoleKey) {
         console.error('Supabase configuration missing in Edge Function environment.');
         return new Response(
-            JSON.stringify({ error: 'Supabase configuration missing in Edge Function environment. Ensure SR_KEY is set.' }),
+            JSON.stringify({ error: 'Supabase configuration missing in Edge Function environment. Ensure SUPABASE_SERVICE_ROLE_KEY is set.' }),
             { status: 500, headers: corsHeaders }
         );
     }
