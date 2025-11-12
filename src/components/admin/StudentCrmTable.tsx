@@ -122,9 +122,9 @@ const StudentCrmTable: React.FC = () => {
       // 2. Combinar dados e extrair contagens
       const combinedData: CrmEnrollmentData[] = finalEnrollments.map((e: any) => ({
           ...e,
-          // Supabase retorna a contagem como um array de objetos { count: N }
-          theoretical_classes_count: e.theoretical_classes_count[0]?.count || 0,
-          practical_classes_count: e.practical_classes_count[0]?.count || 0,
+          // Supabase retorna a contagem como um array de objetos { count: N }. Acessamos de forma segura.
+          theoretical_classes_count: e.theoretical_classes_count?.[0]?.count || 0,
+          practical_classes_count: e.practical_classes_count?.[0]?.count || 0,
       })) as CrmEnrollmentData[];
 
       setAllStudents(combinedData);
