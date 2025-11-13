@@ -230,7 +230,7 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
                 Exame Teórico
             </h3>
             
-            {!canScheduleTheoreticalExam && isFullyPaid && (
+            {(!canScheduleTheoreticalExam || isTimeConstraintMet) && isFullyPaid && (
                 <div className="p-3 bg-warning/10 border border-warning/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
                     <Info className="h-4 w-4 mt-1 flex-shrink-0 text-warning" />
                     <p>Agendamento bloqueado: 
