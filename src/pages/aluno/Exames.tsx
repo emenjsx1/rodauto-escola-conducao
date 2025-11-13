@@ -5,18 +5,11 @@ import { Button } from '@/components/ui/button';
 import { useStudentEnrollment, EnrollmentData } from '@/hooks/use-student-enrollment';
 import { useStudentClassesCount } from '@/hooks/use-student-classes-count';
 import { useExamRequests, ExamRequest } from '@/hooks/use-exam-requests';
-import { Loader2, CheckCircle, XCircle, Clock, Calendar, TrendingUp, FileText, Info, Send, ArrowRight, DollarSign, BookOpen } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle, Clock, Calendar, TrendingUp, FileText, Info, Send, DollarSign, BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-// import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'; // Removido
-// import { Textarea } from '@/components/ui/textarea'; // Removido
-// import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'; // Removido
-// import { Calendar as CalendarUI } from '@/components/ui/calendar'; // Removido
-// import { Label } from '@/components/ui/label'; // Removido
-// import { supabase } from '@/integrations/supabase/client'; // Removido
-// import { toast } from 'sonner'; // Removido
 
 // Constantes de Aulas
 const REQUIRED_THEORETICAL_CLASSES = 40;
@@ -70,8 +63,6 @@ const ExamRequestItem: React.FC<{ request: ExamRequest }> = ({ request }) => {
     );
 };
 
-// O componente ExamRequestForm foi removido daqui.
-
 const Exames = () => {
   const { enrollment, isLoading: isLoadingEnrollment } = useStudentEnrollment();
   const { counts, isLoading: isLoadingClasses } = useStudentClassesCount();
@@ -100,9 +91,7 @@ const Exames = () => {
   }
   
   const isFullyPaid = enrollment.payment_approved && enrollment.amount_paid >= enrollment.total_price;
-  const hasCompletedTheoreticalClasses = counts.theoretical >= REQUIRED_THEORETICAL_CLASSES;
   const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
-  const hasCompletedPracticalClasses = counts.practical >= REQUIRED_PRACTICAL_CLASSES;
 
   return (
     <StudentLayout title="Status dos Exames e Solicitações">
@@ -110,61 +99,10 @@ const Exames = () => {
         Acompanhe o seu progresso e o status dos seus exames teórico e prático.
       </p>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        {/* Progresso de Pagamento */}
-        <Card className={cn("shadow-lg", isFullyPaid ? 'border-success' : 'border-warning')}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xl font-semibold font-heading">Pagamento</CardTitle>
-                <DollarSign className={cn("h-6 w-6", isFullyPaid ? 'text-success' : 'text-warning')} />
-            </CardHeader>
-            <CardContent className="space-y-3">
-                <Badge variant={isFullyPaid ? 'success' : 'warning'}>{isFullyPaid ? 'Pago Total' : 'Pagamento Pendente'}</Badge>
-                <p className="text-sm text-muted-foreground">
-                    {isFullyPaid 
-                        ? `Valor total de ${enrollment.total_price.toLocaleString('pt-MZ')} MZN aprovado.`
-                        : `Você precisa pagar o valor total de ${enrollment.total_price.toLocaleString('pt-MZ')} MZN para solicitar exames.`
-                    }
-                </p>
-            </CardContent>
-        </Card>
-        
-        {/* Progresso de Aulas Teóricas */}
-        <Card className={cn("shadow-lg", hasCompletedTheoreticalClasses ? 'border-success' : 'border-destructive')}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xl font-semibold font-heading">Aulas Teóricas</CardTitle>
-                <BookOpen className={cn("h-6 w-6", hasCompletedTheoreticalClasses ? 'text-success' : 'text-destructive')} />
-            </CardHeader>
-            <CardContent className="space-y-3">
-                <Badge variant={hasCompletedTheoreticalClasses ? 'success' : 'destructive'}>{counts.theoretical}/{REQUIRED_THEORETICAL_CLASSES} Concluídas</Badge>
-                <p className="text-sm text-muted-foreground">
-                    {hasCompletedTheoreticalClasses 
-                        ? 'Requisito de aulas teóricas atendido.'
-                        : `Faltam ${REQUIRED_THEORETICAL_CLASSES - counts.theoretical} aulas teóricas.`
-                    }
-                </p>
-            </CardContent>
-        </Card>
-
-        {/* Progresso de Aulas Práticas */}
-        <Card className={cn("shadow-lg", hasCompletedPracticalClasses ? 'border-success' : 'border-destructive')}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xl font-semibold font-heading">Aulas Práticas</CardTitle>
-                <TrendingUp className={cn("h-6 w-6", hasCompletedPracticalClasses ? 'text-success' : 'text-destructive')} />
-            </CardHeader>
-            <CardContent className="space-y-3">
-                <Badge variant={hasCompletedPracticalClasses ? 'success' : 'destructive'}>{counts.practical}/{REQUIRED_PRACTICAL_CLASSES} Concluídas</Badge>
-                <p className="text-sm text-muted-foreground">
-                    {hasCompletedPracticalClasses 
-                        ? 'Requisito de aulas práticas atendido.'
-                        : `Faltam ${REQUIRED_PRACTICAL_CLASSES - counts.practical} aulas práticas.`
-                    }
-                </p>
-            </CardContent>
-        </Card>
-      </div>
+      {/* Removido a seção de Progresso de Aulas */}
       
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10">
-        {/* Formulário de Solicitação (REMOVIDO) */}
+        {/* Formulário de Solicitação (Mantido o CTA para Secretaria) */}
         <Card className="p-6 shadow-lg border-l-4 border-primary bg-primary/5">
             <CardHeader className="p-0 mb-4">
                 <CardTitle className="text-2xl font-heading flex items-center text-primary">
@@ -212,14 +150,14 @@ const Exames = () => {
                 <Badge variant={theoreticalExamApproved ? 'success' : 'destructive'}>
                     {enrollment.theoretical_exam_status || 'N/A'}
                 </Badge>
-                {enrollment.theoretical_exam_date && <p className="text-xs text-muted-foreground">Data: {format(new Date(enrollment.theoretical_exam_date), 'dd/MM/yyyy')}</p>}
+                {enrollment.theoretical_exam_date && <p className="text-xs text-muted-foreground">Data: {enrollment.theoretical_exam_date}</p>}
             </div>
             <div>
                 <p className="font-medium">Exame Prático:</p>
                 <Badge variant={enrollment.practical_exam_status === 'approved' ? 'success' : 'destructive'}>
                     {enrollment.practical_exam_status || 'N/A'}
                 </Badge>
-                {enrollment.practical_exam_date && <p className="text-xs text-muted-foreground">Data: {format(new Date(enrollment.practical_exam_date), 'dd/MM/yyyy')}</p>}
+                {enrollment.practical_exam_date && <p className="text-xs text-muted-foreground">Data: {enrollment.practical_exam_date}</p>}
             </div>
         </div>
       </div>

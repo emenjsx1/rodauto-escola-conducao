@@ -93,10 +93,7 @@ const Dashboard = () => {
   const isFullyPaid = enrollment.amount_paid >= enrollment.total_price;
   const showFinalizePaymentCTA = isPartialPayment && isFirstPaymentApproved && !isFullyPaid;
   
-  // Lógica de Progresso
-  const theoreticalProgress = Math.min(100, (counts.theoretical / REQUIRED_THEORETICAL_CLASSES) * 100);
-  const practicalProgress = Math.min(100, (counts.practical / REQUIRED_PRACTICAL_CLASSES) * 100);
-  
+  // Lógica de Progresso (Mantida a lógica, mas removida a exibição visual)
   const hasCompletedTheoreticalClasses = counts.theoretical >= REQUIRED_THEORETICAL_CLASSES;
   const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
   const hasCompletedPracticalClasses = counts.practical >= REQUIRED_PRACTICAL_CLASSES;
@@ -127,17 +124,18 @@ const Dashboard = () => {
         <h3 className="text-xl font-semibold">Bem-vindo(a), {studentName}!</h3>
         <p className="text-muted-foreground">Acompanhe seu progresso para a Categoria {courseCategory}.</p>
 
-        {/* CTA para Pagamento da 2ª Parcela */}
+        {/* CTA para Pagamento da 2ª Parcela (Atenção ao Pagamento Parcelado) */}
         {showFinalizePaymentCTA && (
             <Card className="border-2 border-green-500 bg-green-50 dark:bg-green-950 shadow-lg">
                 <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle className="text-xl text-green-700 dark:text-green-300 flex items-center">
-                        <DollarSign className="h-6 w-6 mr-2" /> Pagamento Pendente
+                        <DollarSign className="h-6 w-6 mr-2" /> ATENÇÃO: Pagamento Pendente
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
                     <p className="text-sm text-foreground">
-                        Você optou por pagamento parcelado. Finalize o pagamento da 2ª parcela de <span className="font-bold">{(enrollment.total_price - enrollment.amount_paid).toLocaleString('pt-MZ')} MZN</span> para continuar o curso sem interrupções.
+                        Você optou por pagamento parcelado. Finalize o pagamento da 2ª parcela de <span className="font-bold">{(enrollment.total_price - enrollment.amount_paid).toLocaleString('pt-MZ')} MZN</span>. 
+                        <span className="font-bold text-destructive block mt-1">O agendamento de exames está BLOQUEADO até a quitação total.</span>
                     </p>
                     <div className="w-full md:w-auto md:ml-4">
                         <FinalizePayment enrollment={enrollment as any} onUpdate={refetchEnrollment} />
@@ -146,42 +144,22 @@ const Dashboard = () => {
             </Card>
         )}
 
-        {/* Progresso das Aulas */}
-        <Card>
+        {/* Progresso das Aulas (REMOVIDO) */}
+        {/* <Card>
             <CardHeader>
                 <CardTitle className="text-xl flex items-center">
                     <BookOpen className="h-5 w-5 mr-2 text-primary" /> Progresso das Aulas
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                {/* Aulas Teóricas */}
-                <div>
-                    <div className="flex justify-between items-center mb-1">
-                        <span className="font-medium">Aulas Teóricas (40 Requeridas)</span>
-                        <Badge variant={hasCompletedTheoreticalClasses ? 'success' : 'destructive'}>
-                            {counts.theoretical}/{REQUIRED_THEORETICAL_CLASSES}
-                        </Badge>
-                    </div>
-                    <Progress value={theoreticalProgress} className="h-2" indicatorColor={hasCompletedTheoreticalClasses ? "bg-success" : "bg-primary"} />
-                </div>
-                
-                {/* Aulas Práticas */}
-                <div>
-                    <div className="flex justify-between items-center mb-1">
-                        <span className="font-medium">Aulas Práticas (27 Requeridas)</span>
-                        <Badge variant={hasCompletedPracticalClasses ? 'success' : 'destructive'}>
-                            {counts.practical}/{REQUIRED_PRACTICAL_CLASSES}
-                        </Badge>
-                    </div>
-                    <Progress value={practicalProgress} className="h-2" indicatorColor={hasCompletedPracticalClasses ? "bg-success" : "bg-primary"} />
-                </div>
+                ... (Conteúdo removido)
             </CardContent>
-        </Card>
+        </Card> */}
 
-        {/* Alertas de Exame */}
+        {/* Alertas de Exame (Ajustado para remover contagem visual) */}
         <Card className="p-4 bg-muted/50 border-l-4 border-primary">
             <h4 className="font-semibold flex items-center mb-2">
-                <Info className="h-4 w-4 mr-2 text-primary" /> Status de Liberação para Exames
+                <Info className="h-4 w-4 mr-2 text-primary" /> Requisitos para Agendamento de Exames
             </h4>
             <ul className="text-sm space-y-2">
                 <li className={cn("flex items-center", isFullyPaid ? 'text-success' : 'text-destructive')}>
@@ -190,7 +168,7 @@ const Dashboard = () => {
                 </li>
                 <li className={cn("flex items-center", hasCompletedTheoreticalClasses ? 'text-success' : 'text-destructive')}>
                     {hasCompletedTheoreticalClasses ? <CheckCircle className="h-4 w-4 mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
-                    40 Aulas Teóricas Concluídas
+                    40 Aulas Teóricas Concluídas (Verificado pela Administração)
                 </li>
                 <li className={cn("flex items-center", !isTimeConstraintMet ? 'text-success' : 'text-warning')}>
                     {!isTimeConstraintMet ? <CheckCircle className="h-4 w-4 mr-2" /> : <Clock className="h-4 w-4 mr-2" />}
@@ -199,6 +177,10 @@ const Dashboard = () => {
                 <li className={cn("flex items-center", theoreticalExamApproved ? 'text-success' : 'text-destructive')}>
                     {theoreticalExamApproved ? <CheckCircle className="h-4 w-4 mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
                     Exame Teórico Aprovado (Necessário para Prático)
+                </li>
+                <li className={cn("flex items-center", hasCompletedPracticalClasses ? 'text-success' : 'text-destructive')}>
+                    {hasCompletedPracticalClasses ? <CheckCircle className="h-4 w-4 mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
+                    27 Aulas Práticas Concluídas (Verificado pela Administração)
                 </li>
             </ul>
         </Card>

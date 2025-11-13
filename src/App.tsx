@@ -23,10 +23,9 @@ import ClassesManager from "./pages/admin/ClassesManager";
 import ExamRequests from "./pages/admin/ExamRequests";
 import Comunicacao from "./pages/admin/Comunicacao";
 import StudentDashboard from "./pages/aluno/Dashboard";
-// import StudentAulas from "./pages/aluno/Aulas"; // Removido
-// import StudentDocumentos from "./pages/aluno/Documentos"; // Removido
 import StudentExames from "./pages/aluno/Exames";
 import StudentQuiz from "./pages/aluno/Quiz";
+import StudentProfile from "./pages/aluno/Profile"; // Importando a nova página de Perfil
 
 const queryClient = new QueryClient();
 
@@ -49,7 +48,7 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/sobre" element={<Sobre />} />
             <Route path="/cursos" element={<Cursos />} />
-            <Route path="/galeria" element={<Galeria />} /> {/* Nova Rota */}
+            <Route path="/galeria" element={<Galeria />} />
             <Route path="/inscricao" element={<Inscricao />} />
             <Route path="/resultados" element={<Resultados />} />
             <Route path="/contactos" element={<Contactos />} />
@@ -70,8 +69,7 @@ const App = () => (
 
           {/* Student Portal Routes (No Layout, uses StudentLayout internally) */}
           <Route path="/aluno/dashboard" element={<StudentDashboard />} />
-          {/* <Route path="/aluno/aulas" element={<StudentAulas />} /> */}
-          {/* <Route path="/aluno/documentos" element={<StudentDocumentos />} /> */}
+          <Route path="/aluno/profile" element={<StudentProfile />} /> {/* Nova Rota */}
           <Route path="/aluno/exames" element={<StudentExames />} />
           <Route path="/aluno/quiz" element={<StudentQuiz />} />
 

@@ -20,7 +20,7 @@ interface EditStudentStatusProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdate: (updatedEnrollment: EnrollmentData) => void;
-  // Adicionado contagem de aulas para validação
+  // Mantemos as contagens para a lógica de bloqueio, mas não as exibimos no Badge
   theoreticalClassesCount: number;
   practicalClassesCount: number;
 }
@@ -228,9 +228,6 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
           <div className="border-b pb-4">
             <h3 className="text-lg font-semibold mb-3 flex justify-between items-center">
                 Exame Teórico
-                <Badge variant={hasCompletedTheoreticalClasses ? 'success' : 'destructive'}>
-                    Aulas Teóricas: {theoreticalClassesCount}/40
-                </Badge>
             </h3>
             
             {!canScheduleTheoreticalExam && isFullyPaid && (
@@ -255,9 +252,6 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
           <div>
             <h3 className="text-lg font-semibold mb-3 flex justify-between items-center">
                 Exame Prático
-                <Badge variant={hasCompletedPracticalClasses ? 'success' : 'destructive'}>
-                    Aulas Práticas: {practicalClassesCount}/27
-                </Badge>
             </h3>
             
             {!canSchedulePracticalExam && isFullyPaid && theoreticalExamApproved && (
