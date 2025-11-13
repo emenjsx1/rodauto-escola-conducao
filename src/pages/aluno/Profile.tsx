@@ -2,10 +2,11 @@ import React from 'react';
 import StudentLayout from '@/components/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStudentEnrollment } from '@/hooks/use-student-enrollment';
-import { Loader2, User, Mail, Phone, MapPin, GraduationCap, DollarSign, FileText, Clock } from 'lucide-react';
+import { Loader2, User, Mail, Phone, MapPin, GraduationCap, DollarSign, FileText, Clock, Calendar } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar'; // Adicionando importação do componente Calendar
 
 const getPaymentStatusBadge = (status: string | null) => {
     switch (status) {
