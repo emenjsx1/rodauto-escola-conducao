@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, CheckCircle, XCircle, Download, Eye, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle, Eye, ChevronLeft, ChevronRight, Phone } from 'lucide-react';
 import { format, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import DataTableFilters from './DataTableFilters';
@@ -16,6 +16,7 @@ interface Enrollment {
   student_code: string;
   full_name: string;
   category: string;
+  total_price: number;
   amount_paid: number;
   payment_method: string | null;
   payment_status: 'pending' | 'approved' | 'rejected' | 'review';
@@ -25,6 +26,8 @@ interface Enrollment {
   created_at: string;
   email: string;
   start_date: string | null;
+  payment_option: 'total' | 'parcelas';
+  phone: string;
 }
 
 const getStatusBadge = (status: Enrollment['payment_status']) => {
@@ -43,7 +46,11 @@ const getStatusBadge = (status: Enrollment['payment_status']) => {
 
 const PAGE_SIZE = 10;
 
-const EnrollmentsTable: React.FC = () => {
+interface InitialPaymentTableProps {
+    onUpdate: () => void;
+}
+
+const InitialPaymentTable: React.FC<InitialPaymentTableProps> = ({ onUpdate }) => {
   const [allEnrollments, setAllEnrollments] = useState<Enrollment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
@@ -53,45 +60,30 @@ const EnrollmentsTable: React.FC = () => {
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
   const [currentPage, setCurrentPage] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
-  const [isFiltering, setIsFiltering] = useState(false); // Para saber se estamos filtrando ou apenas paginando
+  const [isFiltering, setIsFiltering] = useState(false);
 
   const fetchEnrollments = async (page: number, search: string, date: Date | undefined) => {
     setIsLoading(true);
-    
     const offset = page * PAGE_SIZE;
     
     try {
+      // Busca todas as inscrições onde o pagamento inicial não foi totalmente aprovado
       let query = supabase
         .from('enrollments')
-        .select('*, email, start_date', { count: 'exact' })
+        .select('*, email, start_date, phone', { count: 'exact' })
+        .or('payment_status.eq.pending,payment_status.eq.review,payment_status.eq.rejected')
         .order('created_at', { ascending: false });
 
-      // Aplica filtros de pesquisa
-      if (search) {
-        // Nota: Supabase não suporta OR nativamente em RLS, mas podemos usar filtros de texto simples
-        // Para simplificar, vamos buscar todos e filtrar no cliente se a busca for complexa,
-        // mas para otimizar a performance, vamos tentar filtrar no servidor se possível.
-        // Como não temos um índice de texto completo, vamos manter a busca simples no cliente por enquanto,
-        // mas para a paginação, precisamos de uma consulta que retorne apenas a página.
-        // Para fins de demonstração de paginação, vamos ignorar o filtro de texto no servidor por enquanto,
-        // e focar apenas na paginação.
-        // Se o filtro de texto for aplicado, buscamos todos os resultados filtrados e paginamos no cliente.
-        // Para evitar lentidão, vamos forçar a busca de todos os dados APENAS se houver filtro de texto.
-        
-        // Se houver filtro de texto ou data, buscamos tudo para filtrar no cliente (menos eficiente, mas funcional)
-        if (search || date) {
-            setIsFiltering(true);
-            query = supabase
-                .from('enrollments')
-                .select('*, email, start_date')
-                .order('created_at', { ascending: false });
-        } else {
-            // Se não houver filtro, usamos paginação eficiente no servidor
-            setIsFiltering(false);
-            query = query.range(offset, offset + PAGE_SIZE - 1);
-        }
+      // Se houver filtro de texto ou data, buscamos todos para filtrar no cliente
+      if (search || date) {
+        setIsFiltering(true);
+        query = supabase
+            .from('enrollments')
+            .select('*, email, start_date, phone')
+            .or('payment_status.eq.pending,payment_status.eq.review,payment_status.eq.rejected')
+            .order('created_at', { ascending: false });
       } else {
-        // Paginação padrão (sem filtro de texto)
+        // Paginação eficiente no servidor
         setIsFiltering(false);
         query = query.range(offset, offset + PAGE_SIZE - 1);
       }
@@ -115,7 +107,7 @@ const EnrollmentsTable: React.FC = () => {
                 isSameDay(new Date(e.created_at), date)
             );
         }
-        finalCount = finalData.length; // A contagem é o número de resultados filtrados
+        finalCount = finalData.length;
         
         // Paginação no cliente após a filtragem
         const clientOffset = page * PAGE_SIZE;
@@ -126,8 +118,8 @@ const EnrollmentsTable: React.FC = () => {
       setTotalCount(finalCount);
       
     } catch (error) {
-      console.error('Error fetching enrollments:', error);
-      toast.error("Erro ao carregar inscrições.");
+      console.error('Error fetching initial payment enrollments:', error);
+      toast.error("Erro ao carregar inscrições pendentes.");
     } finally {
       setIsLoading(false);
     }
@@ -147,6 +139,7 @@ const EnrollmentsTable: React.FC = () => {
         payment_approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
     };
     
+    // Se aprovado e não tem data de início, define a data de início
     if (newStatus === 'approved' && !enrollment.start_date) {
         updatePayload.start_date = new Date().toISOString();
     }
@@ -159,18 +152,9 @@ const EnrollmentsTable: React.FC = () => {
 
       if (error) throw error;
 
-      // Atualiza o estado local
-      setAllEnrollments(prev => 
-        prev.map(e => e.id === enrollment.id ? { 
-          ...e, 
-          ...updatePayload,
-          payment_status: newStatus,
-        } as Enrollment : e)
-      );
+      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso!`);
       
-      toast.success(`Pagamento ${newStatus === 'approved' ? 'aprovado' : 'rejeitado'} com sucesso! Tentando enviar notificação...`);
-
-      // 3. Envio de E-mail e Pushcut (tentativa assíncrona)
+      // Notificação por E-mail e Pushcut (lógica mantida do EnrollmentsTable)
       let emailSuccess = false;
       
       if (newStatus === 'approved') {
@@ -246,6 +230,10 @@ Equipe Rodauto
           toast.warning("Atenção: O status foi atualizado, mas o e-mail de notificação FALHOU. Verifique a Edge Function.");
       }
 
+      // Força o refetch da tabela e do overview
+      onUpdate();
+      fetchEnrollments(currentPage, searchTerm, dateFilter);
+
     } catch (error) {
       console.error('Error updating status or sending notification:', error);
       toast.error("Erro crítico: Falha ao atualizar o status no banco de dados. Tente novamente.");
@@ -289,26 +277,18 @@ Equipe Rodauto
     );
   }
 
-  if (allEnrollments.length === 0 && totalCount === 0) {
-    return (
-      <div className="text-center p-10 bg-card rounded-lg shadow">
-        <p className="text-lg text-muted-foreground">Nenhuma inscrição encontrada.</p>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       <DataTableFilters
         searchTerm={searchTerm}
         onSearchChange={(term) => {
             setSearchTerm(term);
-            setCurrentPage(0); // Resetar página ao pesquisar
+            setCurrentPage(0);
         }}
         dateFilter={dateFilter}
         onDateFilterChange={(date) => {
             setDateFilter(date);
-            setCurrentPage(0); // Resetar página ao filtrar por data
+            setCurrentPage(0);
         }}
         placeholder="Pesquisar por nome ou código do aluno..."
         onClear={handleClearFilters}
@@ -319,9 +299,9 @@ Equipe Rodauto
           <TableHeader>
             <TableRow>
               <TableHead>Código</TableHead>
-              <TableHead>Nome</TableHead>
-              <TableHead>Categoria</TableHead>
-              <TableHead>Valor Pago</TableHead>
+              <TableHead>Nome / Telefone</TableHead>
+              <TableHead>Cat.</TableHead>
+              <TableHead className="text-right">Valor Pendente</TableHead>
               <TableHead>Método</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-center">Docs</TableHead>
@@ -332,77 +312,73 @@ Equipe Rodauto
             {allEnrollments.length === 0 ? (
                 <TableRow>
                     <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                        Nenhuma inscrição corresponde aos filtros.
+                        Nenhuma inscrição com pagamento inicial pendente.
                     </TableCell>
                 </TableRow>
             ) : (
-                allEnrollments.map((enrollment) => (
-                    <TableRow key={enrollment.id}>
-                    <TableCell className="font-medium">{enrollment.student_code}</TableCell>
-                    <TableCell>{enrollment.full_name}</TableCell>
-                    <TableCell>Cat. {enrollment.category}</TableCell>
-                    <TableCell>{enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
-                    <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
-                    <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
-                    <TableCell className="text-center space-x-1 min-w-[120px]">
-                        {enrollment.id_document_url && (
-                        <Button 
-                            variant="outline" 
-                            size="icon" 
-                            onClick={() => handleDownloadFile(enrollment.id_document_url!, 'id_front')}
-                            title="Ver BI (Frente)"
-                        >
-                            <FileText className="h-4 w-4" />
-                        </Button>
-                        )}
-                        {enrollment.id_document_back_url && (
-                        <Button 
-                            variant="outline" 
-                            size="icon" 
-                            onClick={() => handleDownloadFile(enrollment.id_document_back_url!, 'id_back')}
-                            title="Ver BI (Verso)"
-                        >
-                            <FileText className="h-4 w-4" />
-                        </Button>
-                        )}
-                        {enrollment.payment_receipt_url && (
-                        <Button 
-                            variant="outline" 
-                            size="icon" 
-                            onClick={() => handleDownloadFile(enrollment.payment_receipt_url!, 'receipt')}
-                            title="Ver Comprovante"
-                        >
-                            <Eye className="h-4 w-4" />
-                        </Button>
-                        )}
-                    </TableCell>
-                    <TableCell className="text-right space-x-2 min-w-[200px]">
-                        
-                        {(enrollment.payment_status === 'pending' || enrollment.payment_status === 'review') && (
-                        <>
-                            <Button 
-                            className={cn("bg-success hover:bg-success/90 text-white")} 
-                            size="sm" 
-                            onClick={() => handleStatusUpdate(enrollment, 'approved')}
-                            disabled={isUpdating === enrollment.id}
-                            >
-                            {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
-                            Aprovar
-                            </Button>
-                            <Button 
-                            variant="destructive" 
-                            size="sm" 
-                            onClick={() => handleStatusUpdate(enrollment, 'rejected')}
-                            disabled={isUpdating === enrollment.id}
-                            >
-                            {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}
-                            Rejeitar
-                            </Button>
-                        </>
-                        )}
-                    </TableCell>
-                    </TableRow>
-                ))
+                allEnrollments.map((enrollment) => {
+                    // O valor pendente é o total - o que foi pago (seja 0 ou a 1ª parcela)
+                    const remainingAmount = enrollment.total_price - enrollment.amount_paid;
+                    
+                    return (
+                        <TableRow key={enrollment.id}>
+                            <TableCell className="font-medium">{enrollment.student_code}</TableCell>
+                            <TableCell>
+                                <p className="font-semibold">{enrollment.full_name}</p>
+                                <a 
+                                    href={`tel:${enrollment.phone}`} 
+                                    className="text-xs text-muted-foreground flex items-center hover:text-primary transition-colors"
+                                    title={`Ligar para ${enrollment.phone}`}
+                                >
+                                    <Phone className="h-3 w-3 mr-1" /> {enrollment.phone}
+                                </a>
+                            </TableCell>
+                            <TableCell>Cat. {enrollment.category}</TableCell>
+                            <TableCell className="text-right font-semibold text-destructive">
+                                {remainingAmount.toLocaleString('pt-MZ')} MZN
+                            </TableCell>
+                            <TableCell>{enrollment.payment_method?.toUpperCase() || 'N/A'}</TableCell>
+                            <TableCell>{getStatusBadge(enrollment.payment_status)}</TableCell>
+                            <TableCell className="text-center space-x-1 min-w-[120px]">
+                                {enrollment.payment_receipt_url && (
+                                <Button 
+                                    variant="outline" 
+                                    size="icon" 
+                                    onClick={() => handleDownloadFile(enrollment.payment_receipt_url!, 'receipt')}
+                                    title="Ver Comprovante"
+                                >
+                                    <Eye className="h-4 w-4" />
+                                </Button>
+                                )}
+                            </TableCell>
+                            <TableCell className="text-right space-x-2 min-w-[200px]">
+                                
+                                {(enrollment.payment_status === 'pending' || enrollment.payment_status === 'review') && (
+                                <>
+                                    <Button 
+                                    className={cn("bg-success hover:bg-success/90 text-white")} 
+                                    size="sm" 
+                                    onClick={() => handleStatusUpdate(enrollment, 'approved')}
+                                    disabled={isUpdating === enrollment.id}
+                                    >
+                                    {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                                    Aprovar
+                                    </Button>
+                                    <Button 
+                                    variant="destructive" 
+                                    size="sm" 
+                                    onClick={() => handleStatusUpdate(enrollment, 'rejected')}
+                                    disabled={isUpdating === enrollment.id}
+                                    >
+                                    {isUpdating === enrollment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}
+                                    Rejeitar
+                                    </Button>
+                                </>
+                                )}
+                            </TableCell>
+                        </TableRow>
+                    );
+                })
             )}
           </TableBody>
         </Table>
@@ -438,4 +414,4 @@ Equipe Rodauto
   );
 };
 
-export default EnrollmentsTable;
+export default InitialPaymentTable;
