@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Download, DollarSign, XCircle, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, Download, DollarSign, XCircle, CheckCircle, ChevronLeft, ChevronRight, Phone } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { format, isSameDay } from 'date-fns';
@@ -22,6 +22,7 @@ interface FinancialRecord {
   payment_approved_at: string | null;
   created_at: string;
   payment_option: 'total' | 'parcelas';
+  phone: string; // Adicionado o telefone
 }
 
 const getStatusBadge = (record: FinancialRecord) => {
@@ -33,7 +34,7 @@ const getStatusBadge = (record: FinancialRecord) => {
   }
   
   if (isPartialAndPending) {
-    // Novo status para pagamento parcelado incompleto
+    // Status para pagamento parcelado incompleto (1ª parcela aprovada, 2ª pendente)
     return <Badge variant="partial" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Incompleto (2ª Parcela)</Badge>;
   }
 
@@ -41,9 +42,11 @@ const getStatusBadge = (record: FinancialRecord) => {
     case 'rejected':
       return <Badge variant="destructive">Rejeitado</Badge>;
     case 'review':
+      // Se o pagamento inicial ou a 2ª parcela estiver em revisão
       return <Badge variant="warning" className="bg-blue-100 text-blue-700 hover:bg-blue-100">Em Revisão</Badge>;
     case 'pending':
     default:
+      // Pagamento inicial pendente (sem comprovante enviado)
       return <Badge variant="warning">Pendente</Badge>;
   }
 };
@@ -56,7 +59,7 @@ const exportToCsv = (data: FinancialRecord[]) => {
   }
 
   const headers = [
-    "ID", "Código do Aluno", "Nome Completo", "Categoria", "Preço Total (MZN)", 
+    "ID", "Código do Aluno", "Nome Completo", "Telefone", "Categoria", "Preço Total (MZN)", 
     "Valor Pago (MZN)", "Valor Pendente (MZN)", "Método de Pagamento", "Status do Pagamento", 
     "Data de Aprovação", "Data de Inscrição"
   ];
@@ -67,6 +70,7 @@ const exportToCsv = (data: FinancialRecord[]) => {
         row.id,
         row.student_code,
         row.full_name,
+        row.phone, // Adicionado ao CSV
         row.category,
         row.total_price,
         row.amount_paid,
@@ -119,7 +123,7 @@ const FinancialTable: React.FC = () => {
         .from('enrollments')
         .select(`
             id, student_code, full_name, category, total_price, amount_paid, 
-            payment_method, payment_status, payment_approved_at, created_at, payment_option
+            payment_method, payment_status, payment_approved_at, created_at, payment_option, phone
         `, { count: 'exact' })
         .order('created_at', { ascending: false });
 
@@ -130,7 +134,7 @@ const FinancialTable: React.FC = () => {
             .from('enrollments')
             .select(`
                 id, student_code, full_name, category, total_price, amount_paid, 
-                payment_method, payment_status, payment_approved_at, created_at, payment_option
+                payment_method, payment_status, payment_approved_at, created_at, payment_option, phone
             `)
             .order('created_at', { ascending: false });
       } else {
@@ -272,7 +276,7 @@ const FinancialTable: React.FC = () => {
           <TableHeader>
             <TableRow>
               <TableHead>Código</TableHead>
-              <TableHead>Nome</TableHead>
+              <TableHead>Nome / Telefone</TableHead>
               <TableHead>Cat.</TableHead>
               <TableHead className="text-right">Valor Pago</TableHead>
               <TableHead className="text-right">Valor Pendente</TableHead>
@@ -295,7 +299,16 @@ const FinancialTable: React.FC = () => {
                 return (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.student_code}</TableCell>
-                  <TableCell>{r.full_name}</TableCell>
+                  <TableCell>
+                    <p className="font-semibold">{r.full_name}</p>
+                    <a 
+                        href={`tel:${r.phone}`} 
+                        className="text-xs text-muted-foreground flex items-center hover:text-primary transition-colors"
+                        title={`Ligar para ${r.phone}`}
+                    >
+                        <Phone className="h-3 w-3 mr-1" /> {r.phone}
+                    </a>
+                  </TableCell>
                   <TableCell>Cat. {r.category}</TableCell>
                   <TableCell className="text-right font-semibold text-success">
                     {r.amount_paid.toLocaleString('pt-MZ')} MZN
