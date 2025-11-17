@@ -3,11 +3,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Download, DollarSign, Users, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, Download, DollarSign, XCircle, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { format, isSameDay } from 'date-fns';
 import DataTableFilters from './DataTableFilters';
+import { cn } from '@/lib/utils';
 
 interface FinancialRecord {
   id: string;
@@ -20,12 +21,23 @@ interface FinancialRecord {
   payment_status: 'pending' | 'approved' | 'rejected' | 'review';
   payment_approved_at: string | null;
   created_at: string;
+  payment_option: 'total' | 'parcelas';
 }
 
-const getStatusBadge = (status: FinancialRecord['payment_status']) => {
-  switch (status) {
-    case 'approved':
-      return <Badge variant="success">Aprovado</Badge>;
+const getStatusBadge = (record: FinancialRecord) => {
+  const isFullyPaid = record.amount_paid >= record.total_price && record.payment_status === 'approved';
+  const isPartialAndPending = record.payment_option === 'parcelas' && record.amount_paid < record.total_price;
+  
+  if (isFullyPaid) {
+    return <Badge variant="success">Pago Total</Badge>;
+  }
+  
+  if (isPartialAndPending) {
+    // Novo status para pagamento parcelado incompleto
+    return <Badge variant="partial" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Incompleto (2ª Parcela)</Badge>;
+  }
+
+  switch (record.payment_status) {
     case 'rejected':
       return <Badge variant="destructive">Rejeitado</Badge>;
     case 'review':
@@ -45,22 +57,26 @@ const exportToCsv = (data: FinancialRecord[]) => {
 
   const headers = [
     "ID", "Código do Aluno", "Nome Completo", "Categoria", "Preço Total (MZN)", 
-    "Valor Pago (MZN)", "Método de Pagamento", "Status do Pagamento", 
+    "Valor Pago (MZN)", "Valor Pendente (MZN)", "Método de Pagamento", "Status do Pagamento", 
     "Data de Aprovação", "Data de Inscrição"
   ];
 
-  const csvRows = data.map(row => [
-    row.id,
-    row.student_code,
-    row.full_name,
-    row.category,
-    row.total_price,
-    row.amount_paid,
-    row.payment_method || 'N/A',
-    row.payment_status,
-    row.payment_approved_at ? format(new Date(row.payment_approved_at), 'dd/MM/yyyy HH:mm') : 'N/A',
-    format(new Date(row.created_at), 'dd/MM/yyyy HH:mm'),
-  ].map(String).map(s => `"${s.replace(/"/g, '""')}"`).join(','));
+  const csvRows = data.map(row => {
+    const remainingAmount = row.total_price - row.amount_paid;
+    return [
+        row.id,
+        row.student_code,
+        row.full_name,
+        row.category,
+        row.total_price,
+        row.amount_paid,
+        remainingAmount, // Valor Pendente
+        row.payment_method || 'N/A',
+        row.payment_status,
+        row.payment_approved_at ? format(new Date(row.payment_approved_at), 'dd/MM/yyyy HH:mm') : 'N/A',
+        format(new Date(row.created_at), 'dd/MM/yyyy HH:mm'),
+    ].map(String).map(s => `"${s.replace(/"/g, '""')}"`).join(',');
+  });
 
   const csvContent = [
     headers.join(','),
@@ -103,7 +119,7 @@ const FinancialTable: React.FC = () => {
         .from('enrollments')
         .select(`
             id, student_code, full_name, category, total_price, amount_paid, 
-            payment_method, payment_status, payment_approved_at, created_at
+            payment_method, payment_status, payment_approved_at, created_at, payment_option
         `, { count: 'exact' })
         .order('created_at', { ascending: false });
 
@@ -114,7 +130,7 @@ const FinancialTable: React.FC = () => {
             .from('enrollments')
             .select(`
                 id, student_code, full_name, category, total_price, amount_paid, 
-                payment_method, payment_status, payment_approved_at, created_at
+                payment_method, payment_status, payment_approved_at, created_at, payment_option
             `)
             .order('created_at', { ascending: false });
       } else {
@@ -159,21 +175,23 @@ const FinancialTable: React.FC = () => {
   };
 
   const { totalRevenue, approvedRevenue, pendingRevenue } = useMemo(() => {
-    // Calculamos as estatísticas apenas com os dados da página atual (ou filtrados)
-    const approved = allRecords
-      .filter(r => r.payment_status === 'approved')
-      .reduce((sum, r) => sum + r.amount_paid, 0);
+    // Receita Total (Paga): Soma dos valores já pagos (amount_paid)
+    const amountPaidInTotal = allRecords.reduce((sum, r) => sum + r.amount_paid, 0);
     
-    const pending = allRecords
-      .filter(r => r.payment_status === 'pending' || r.payment_status === 'review')
-      .reduce((sum, r) => sum + r.amount_paid, 0);
+    // Valor Total em Falta (Pendente): Soma dos valores restantes (total_price - amount_paid)
+    const totalRemaining = allRecords.reduce((sum, r) => sum + (r.total_price - r.amount_paid), 0);
+
+    // Cursos Pagos Integralmente: Valor total de cursos 100% quitados (amount_paid >= total_price AND approved)
+    const fullyPaidCoursesValue = allRecords
+      .filter(r => r.amount_paid >= r.total_price && r.payment_status === 'approved')
+      .reduce((sum, r) => sum + r.total_price, 0);
 
     return {
-      totalRevenue: approved + pending,
-      approvedRevenue: approved,
-      pendingRevenue: pending,
+      totalRevenue: amountPaidInTotal,
+      approvedRevenue: fullyPaidCoursesValue,
+      pendingRevenue: totalRemaining,
     };
-  }, [allRecords]); // Baseado nos registros filtrados/paginados
+  }, [allRecords]);
 
   const handleClearFilters = () => {
     setSearchTerm('');
@@ -197,32 +215,32 @@ const FinancialTable: React.FC = () => {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Receita Total (Página Atual)</CardTitle>
+            <CardTitle className="text-sm font-medium">Receita Total (Paga)</CardTitle>
             <DollarSign className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-primary">{totalRevenue.toLocaleString('pt-MZ')} MZN</div>
-            <p className="text-xs text-muted-foreground">Soma dos valores pagos/pendentes na página atual.</p>
+            <p className="text-xs text-muted-foreground">Soma dos valores já pagos (aprovados ou em revisão).</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Receita Aprovada (Página Atual)</CardTitle>
+            <CardTitle className="text-sm font-medium">Valor Total em Falta</CardTitle>
+            <XCircle className="h-4 w-4 text-destructive" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-destructive">{pendingRevenue.toLocaleString('pt-MZ')} MZN</div>
+            <p className="text-xs text-muted-foreground">Soma dos valores pendentes (parcelas ou pagamento inicial).</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Cursos Pagos Integralmente</CardTitle>
             <CheckCircle className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-success">{approvedRevenue.toLocaleString('pt-MZ')} MZN</div>
-            <p className="text-xs text-muted-foreground">Pagamentos confirmados na página atual.</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Receita Pendente (Página Atual)</CardTitle>
-            <Users className="h-4 w-4 text-warning" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-warning">{pendingRevenue.toLocaleString('pt-MZ')} MZN</div>
-            <p className="text-xs text-muted-foreground">Pagamentos aguardando aprovação na página atual.</p>
+            <div className="text-2xl font-bold text-success">{approvedRevenue.toLocaleString('pt-MZ')} MZN}</div>
+            <p className="text-xs text-muted-foreground">Valor total de cursos 100% quitados.</p>
           </CardContent>
         </Card>
       </div>
@@ -255,9 +273,9 @@ const FinancialTable: React.FC = () => {
             <TableRow>
               <TableHead>Código</TableHead>
               <TableHead>Nome</TableHead>
-              <TableHead>Categoria</TableHead>
-              <TableHead>Preço Total</TableHead>
-              <TableHead>Valor Pago</TableHead>
+              <TableHead>Cat.</TableHead>
+              <TableHead className="text-right">Valor Pago</TableHead>
+              <TableHead className="text-right">Valor Pendente</TableHead>
               <TableHead>Método</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Data Inscrição</TableHead>
@@ -271,18 +289,28 @@ const FinancialTable: React.FC = () => {
                 </TableCell>
               </TableRow>
             ) : (
-              allRecords.map((r) => (
+              allRecords.map((r) => {
+                const remainingAmount = r.total_price - r.amount_paid;
+                
+                return (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.student_code}</TableCell>
                   <TableCell>{r.full_name}</TableCell>
                   <TableCell>Cat. {r.category}</TableCell>
-                  <TableCell>{r.total_price.toLocaleString('pt-MZ')} MZN</TableCell>
-                  <TableCell className="font-semibold text-success">{r.amount_paid.toLocaleString('pt-MZ')} MZN</TableCell>
+                  <TableCell className="text-right font-semibold text-success">
+                    {r.amount_paid.toLocaleString('pt-MZ')} MZN
+                    <span className="text-xs text-muted-foreground block font-normal">
+                        (Total: {r.total_price.toLocaleString('pt-MZ')} MZN)
+                    </span>
+                  </TableCell>
+                  <TableCell className={cn("text-right font-semibold", remainingAmount > 0 ? 'text-destructive' : 'text-muted-foreground')}>
+                    {remainingAmount > 0 ? `${remainingAmount.toLocaleString('pt-MZ')} MZN` : '0 MZN'}
+                  </TableCell>
                   <TableCell>{r.payment_method?.toUpperCase() || 'N/A'}</TableCell>
-                  <TableCell>{getStatusBadge(r.payment_status)}</TableCell>
+                  <TableCell>{getStatusBadge(r)}</TableCell>
                   <TableCell className="text-sm">{format(new Date(r.created_at), 'dd/MM/yyyy')}</TableCell>
                 </TableRow>
-              ))
+              )})
             )}
           </TableBody>
         </Table>

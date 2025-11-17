@@ -4,17 +4,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { BarChart3, DollarSign, Users, GraduationCap, HelpCircle, BookOpen, Eye, CheckCircle, Clock, FileText, Loader2, Send, Calendar } from 'lucide-react';
+import { BarChart3, DollarSign, Users, GraduationCap, BookOpen, Eye, Clock, FileText, Loader2, Send, Calendar, Mail } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminStats } from '@/hooks/use-admin-stats';
 
 const managementCards = [
   { title: "Gestão de Inscrições", description: "Aprovar pagamentos e ver comprovantes", icon: FileText, link: "/admin/enrollments" },
-  { title: "Pedidos de Exame", description: "Aprovar e agendar exames teórico/prático", icon: Send, link: "/admin/exam-requests" }, // NOVO CARD
+  { title: "Pedidos de Exame", description: "Aprovar e agendar exames teórico/prático", icon: Send, link: "/admin/exam-requests" },
   { title: "CRM - Gestão de Alunos", description: "Gerenciar status de exames e progresso", icon: Users, link: "/admin/crm" },
   { title: "Gestor de Aulas", description: "Agendar e marcar aulas para alunos", icon: Calendar, link: "/admin/classes-manager" },
   { title: "Gestão Financeira", description: "Controle de pagamentos e receitas", icon: DollarSign, link: "/admin/financeiro" },
-  { title: "Gestão de Quiz", description: "Perguntas e respostas para prática", icon: HelpCircle, link: "/admin/quiz-manager" },
+  { title: "Comunicação", description: "Enviar e-mails e alertas aos alunos", icon: Mail, link: "/admin/comunicacao" },
   { title: "Gestão de Cursos", description: "Cursos e categorias oferecidos", icon: BookOpen, link: "/admin/courses-manager" },
 ];
 
@@ -24,19 +24,18 @@ const Dashboard = () => {
   const dashboardStats = [
     { title: "Total de Inscrições", value: stats?.totalStudents.toString() || '...', description: "Inscrições registradas", icon: Users, color: "text-primary" },
     { title: "Pagamentos Pendentes", value: stats?.pendingPayments.toString() || '...', description: "Aguardando aprovação de comprovante", icon: Clock, color: "text-orange-500" },
-    { title: "Pedidos de Exame Pendentes", value: stats?.pendingExamRequests.toString() || '...', description: "Aguardando agendamento/recusa", icon: Send, color: "text-red-600" }, // NOVO STAT
+    { title: "Pedidos de Exame Pendentes", value: stats?.pendingExamRequests.toString() || '...', description: "Aguardando agendamento/recusa", icon: Send, color: "text-red-600" },
     { title: "Alunos em Curso", value: stats?.inCourse.toString() || '...', description: "Alunos ativos com pagamento aprovado", icon: GraduationCap, color: "text-blue-600" },
   ];
 
   return (
     <AdminLayout title="Painel Administrativo" description="Visão geral e acesso rápido aos sistemas de gestão.">
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="grid w-full grid-cols-7 h-auto">
+        <TabsList className="grid w-full grid-cols-6 h-auto">
           <TabsTrigger value="overview" className="flex items-center py-2"><BarChart3 className="h-4 w-4 mr-2" /> Visão Geral</TabsTrigger>
           <TabsTrigger value="finance" className="flex items-center py-2"><DollarSign className="h-4 w-4 mr-2" /> Financeiro</TabsTrigger>
           <TabsTrigger value="crm" className="flex items-center py-2"><Users className="h-4 w-4 mr-2" /> CRM</TabsTrigger>
           <TabsTrigger value="students" className="flex items-center py-2"><GraduationCap className="h-4 w-4 mr-2" /> Alunos</TabsTrigger>
-          <TabsTrigger value="quiz" className="flex items-center py-2"><HelpCircle className="h-4 w-4 mr-2" /> Quiz</TabsTrigger>
           <TabsTrigger value="courses" className="flex items-center py-2"><BookOpen className="h-4 w-4 mr-2" /> Cursos</TabsTrigger>
           <TabsTrigger value="student-view" className="flex items-center py-2"><Eye className="h-4 w-4 mr-2" /> Ver como Aluno</TabsTrigger>
         </TabsList>
@@ -107,13 +106,6 @@ const Dashboard = () => {
             <h3 className="text-xl font-semibold">Gestão de Alunos (Detalhada)</h3>
             <p className="text-muted-foreground mt-2">Aqui será possível editar notas, status de exames e aprovar pagamentos.</p>
             <Button className="mt-4" disabled>Gerenciar Alunos</Button>
-          </Card>
-        </TabsContent>
-        <TabsContent value="quiz" className="mt-4">
-          <Card className="p-6">
-            <h3 className="text-xl font-semibold">Gestão de Quiz</h3>
-            <p className="text-muted-foreground mt-2">Gerencie as perguntas e respostas do quiz de prática.</p>
-            <Link to="/admin/quiz-manager"><Button className="mt-4">Gerenciar Quiz</Button></Link>
           </Card>
         </TabsContent>
         <TabsContent value="courses" className="mt-4">

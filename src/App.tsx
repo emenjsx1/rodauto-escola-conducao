@@ -16,7 +16,6 @@ import Admin from "./pages/Admin";
 import AdminDashboard from "./pages/admin/Dashboard";
 import Financeiro from "./pages/admin/Financeiro";
 import Crm from "./pages/admin/Crm";
-import QuizManager from "./pages/admin/QuizManager";
 import CoursesManager from "./pages/admin/CoursesManager";
 import Enrollments from "./pages/admin/Enrollments";
 import ClassesManager from "./pages/admin/ClassesManager";
@@ -24,7 +23,6 @@ import ExamRequests from "./pages/admin/ExamRequests";
 import Comunicacao from "./pages/admin/Comunicacao";
 import StudentDashboard from "./pages/aluno/Dashboard";
 import StudentExames from "./pages/aluno/Exames";
-import StudentQuiz from "./pages/aluno/Quiz";
 import StudentProfile from "./pages/aluno/Profile"; // Importando a nova página de Perfil
 
 const queryClient = new QueryClient();
@@ -60,7 +58,6 @@ const App = () => (
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/financeiro" element={<Financeiro />} />
           <Route path="/admin/crm" element={<Crm />} />
-          <Route path="/admin/quiz-manager" element={<QuizManager />} />
           <Route path="/admin/courses-manager" element={<CoursesManager />} />
           <Route path="/admin/enrollments" element={<Enrollments />} />
           <Route path="/admin/classes-manager" element={<ClassesManager />} />
@@ -71,7 +68,6 @@ const App = () => (
           <Route path="/aluno/dashboard" element={<StudentDashboard />} />
           <Route path="/aluno/profile" element={<StudentProfile />} /> {/* Nova Rota */}
           <Route path="/aluno/exames" element={<StudentExames />} />
-          <Route path="/aluno/quiz" element={<StudentQuiz />} />
 
           {/* CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
