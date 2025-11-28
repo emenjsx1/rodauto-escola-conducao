@@ -243,7 +243,7 @@ const FinancialTable: React.FC = () => {
             <CheckCircle className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-success">{approvedRevenue.toLocaleString('pt-MZ')} MZN}</div>
+            <div className="text-2xl font-bold text-success">{approvedRevenue.toLocaleString('pt-MZ')} MZN</div>
             <p className="text-xs text-muted-foreground">Valor total de cursos 100% quitados.</p>
           </CardContent>
         </Card>
