@@ -109,6 +109,7 @@ const ExamRequestModal: React.FC<ExamRequestModalProps> = ({ request, isOpen, on
       // 3. Enviar Notificação por E-mail (tentativa assíncrona)
       const studentEmail = request.enrollment.email;
       const examTypeLabel = request.exam_type === 'teorico' ? 'Teórico' : 'Prático';
+      const appUrl = typeof window !== 'undefined' ? window.location.origin : '';
       
       let subject: string;
       let body: string;
@@ -116,39 +117,117 @@ const ExamRequestModal: React.FC<ExamRequestModalProps> = ({ request, isOpen, on
       if (actionType === 'approve') {
           subject = `✅ RODAUTO: Exame ${examTypeLabel} APROVADO e MARCADO!`;
           body = `
-Olá ${request.enrollment.full_name.split(' ')[0]},
-
-Sua solicitação para o Exame ${examTypeLabel} foi APROVADA e AGENDADA!
-
-Detalhes do Agendamento:
-- Tipo de Exame: ${examTypeLabel}
-- Data: ${format(scheduledDate!, 'dd/MM/yyyy', { locale: ptBR })}
-- Hora: ${scheduledTime}
-- Local: ${scheduledLocation}
-
-Observações do Administrador:
-${adminResponse || 'N/A'}
-
-Por favor, chegue ao local com pelo menos 30 minutos de antecedência.
-
-Atenciosamente,
-Equipe Rodauto
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); padding: 30px; text-align: center;">
+    <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">RODAUTO</h1>
+    <p style="color: #ffffff; margin: 5px 0 0 0; font-size: 16px;">Escola de Condução</p>
+  </div>
+  
+  <div style="padding: 30px; background-color: #f9fafb;">
+    <h2 style="color: #1f2937; margin-top: 0; font-size: 22px;">Olá ${request.enrollment.full_name.split(' ')[0]}!</h2>
+    
+    <p style="color: #4b5563; line-height: 1.6; font-size: 16px;">
+      Sua solicitação para o Exame ${examTypeLabel} foi <strong>APROVADA e AGENDADA</strong>!
+    </p>
+    
+    <div style="background-color: #ffffff; border-left: 4px solid #dc2626; padding: 20px; margin: 20px 0; border-radius: 4px;">
+      <h3 style="color: #1f2937; margin-top: 0; font-size: 18px; font-weight: bold;">Detalhes do Agendamento:</h3>
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="padding: 8px 0; color: #6b7280; font-weight: bold; width: 120px;">Tipo de Exame:</td>
+          <td style="padding: 8px 0; color: #1f2937;">${examTypeLabel}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #6b7280; font-weight: bold;">Data:</td>
+          <td style="padding: 8px 0; color: #1f2937;">${format(scheduledDate!, 'dd/MM/yyyy', { locale: ptBR })}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #6b7280; font-weight: bold;">Hora:</td>
+          <td style="padding: 8px 0; color: #1f2937;">${scheduledTime}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #6b7280; font-weight: bold;">Local:</td>
+          <td style="padding: 8px 0; color: #1f2937;">${scheduledLocation}</td>
+        </tr>
+      </table>
+      ${adminResponse ? `<p style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e5e7eb; color: #4b5563;"><strong>Observações do Administrador:</strong><br/>${adminResponse}</p>` : ''}
+    </div>
+    
+    <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0; border-radius: 4px;">
+      <p style="color: #92400e; margin: 0; font-size: 14px; line-height: 1.6;">
+        <strong>⚠️ Importante:</strong> Por favor, chegue ao local com pelo menos 30 minutos de antecedência.
+      </p>
+    </div>
+    
+    <div style="text-align: center; margin: 25px 0;">
+      <a href="${appUrl}/aluno" 
+         style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+        Acessar Portal do Aluno
+      </a>
+    </div>
+  </div>
+  
+  <div style="background-color: #f3f4f6; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+    <p style="color: #6b7280; margin: 0; font-size: 14px;">
+      <strong>Rodauto - Escola de Condução</strong><br/>
+      Email: rodauto@mozcodes.space<br/>
+      ${appUrl}
+    </p>
+    <p style="color: #9ca3af; margin: 10px 0 0 0; font-size: 12px;">
+      Este é um e-mail automático, por favor não responda.
+    </p>
+  </div>
+</div>
           `.trim();
       } else {
           subject = `❌ RODAUTO: Exame ${examTypeLabel} RECUSADO`;
           body = `
-Olá ${request.enrollment.full_name.split(' ')[0]},
-
-Sua solicitação para o Exame ${examTypeLabel} foi RECUSADA.
-
-Motivo da Recusa:
-${adminResponse || 'Entre em contato com a secretaria para mais detalhes.'}
-
-Ação Necessária:
-Verifique os requisitos de aulas e pagamento no Portal do Aluno (${window.location.origin}/aluno) e envie uma nova solicitação quando estiver pronto.
-
-Atenciosamente,
-Equipe Rodauto
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); padding: 30px; text-align: center;">
+    <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">RODAUTO</h1>
+    <p style="color: #ffffff; margin: 5px 0 0 0; font-size: 16px;">Escola de Condução</p>
+  </div>
+  
+  <div style="padding: 30px; background-color: #f9fafb;">
+    <h2 style="color: #1f2937; margin-top: 0; font-size: 22px;">Olá ${request.enrollment.full_name.split(' ')[0]}!</h2>
+    
+    <p style="color: #4b5563; line-height: 1.6; font-size: 16px;">
+      Sua solicitação para o Exame ${examTypeLabel} foi <strong>RECUSADA</strong>.
+    </p>
+    
+    <div style="background-color: #fee2e2; border-left: 4px solid #dc2626; padding: 20px; margin: 20px 0; border-radius: 4px;">
+      <h3 style="color: #991b1b; margin-top: 0; font-size: 18px; font-weight: bold;">Motivo da Recusa:</h3>
+      <p style="color: #7f1d1d; margin: 10px 0 0 0; line-height: 1.6;">
+        ${adminResponse || 'Entre em contato com a secretaria para mais detalhes.'}
+      </p>
+    </div>
+    
+    <div style="background-color: #ffffff; border-left: 4px solid #3b82f6; padding: 20px; margin: 20px 0; border-radius: 4px;">
+      <h3 style="color: #1f2937; margin-top: 0; font-size: 18px; font-weight: bold;">Ação Necessária:</h3>
+      <p style="color: #4b5563; line-height: 1.6; margin: 10px 0 0 0;">
+        Verifique os requisitos de aulas e pagamento no Portal do Aluno e envie uma nova solicitação quando estiver pronto.
+      </p>
+    </div>
+    
+    <div style="text-align: center; margin: 25px 0;">
+      <a href="${appUrl}/aluno" 
+         style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+        Acessar Portal do Aluno
+      </a>
+    </div>
+  </div>
+  
+  <div style="background-color: #f3f4f6; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+    <p style="color: #6b7280; margin: 0; font-size: 14px;">
+      <strong>Rodauto - Escola de Condução</strong><br/>
+      Email: rodauto@mozcodes.space<br/>
+      ${appUrl}
+    </p>
+    <p style="color: #9ca3af; margin: 10px 0 0 0; font-size: 12px;">
+      Este é um e-mail automático, por favor não responda.
+    </p>
+  </div>
+</div>
           `.trim();
       }
       

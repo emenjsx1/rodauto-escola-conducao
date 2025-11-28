@@ -69,14 +69,16 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
   const hasCompletedTheoreticalClasses = theoreticalClassesCount >= 40;
   const hasCompletedPracticalClasses = practicalClassesCount >= 27;
   
-  // Regra de 30 dias (usando 30 dias corridos como proxy para 30 dias úteis)
+  // NOTA: Removido cálculo automático de 30 dias para permitir marcar exames de alunos antigos
+  // A data de início é apenas informativa e não bloqueia mais o agendamento
   const startDate = formData.start_date ? new Date(formData.start_date) : null;
   const minTheoreticalExamDate = startDate ? addDays(startDate, 30) : null;
-  // Verifica se a data atual é ANTES da data mínima (se for, a restrição NÃO foi atendida)
+  // Verifica se a data atual é ANTES da data mínima (apenas para informação, não bloqueia)
   const isTimeConstraintMet = minTheoreticalExamDate && isBefore(new Date(), minTheoreticalExamDate); 
 
-  // Regra: Não pode agendar exame teórico sem pagamento total e 40 aulas teóricas
-  const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses && !isTimeConstraintMet;
+  // Regra: Permite agendar exame teórico mesmo sem os 30 dias (para alunos antigos)
+  // Apenas verifica pagamento e aulas, mas não bloqueia por data
+  const canScheduleTheoreticalExam = isFullyPaid && hasCompletedTheoreticalClasses;
   
   // Regra: Não pode agendar exame prático sem pagamento total, aprovação no teórico e 27 aulas práticas
   const theoreticalExamApproved = enrollment.theoretical_exam_status === 'approved';
@@ -230,20 +232,23 @@ const EditStudentStatus: React.FC<EditStudentStatusProps> = ({
                 Exame Teórico
             </h3>
             
-            {(!canScheduleTheoreticalExam || isTimeConstraintMet) && isFullyPaid && (
+            {!canScheduleTheoreticalExam && isFullyPaid && (
                 <div className="p-3 bg-warning/10 border border-warning/50 rounded-lg text-sm flex items-start space-x-2 mb-3">
                     <Info className="h-4 w-4 mt-1 flex-shrink-0 text-warning" />
-                    <p>Agendamento bloqueado: 
-                        {!hasCompletedTheoreticalClasses && ' O aluno precisa de 40 aulas teóricas concluídas.'}
-                        {hasCompletedTheoreticalClasses && isTimeConstraintMet && ` O aluno deve esperar até ${minTheoreticalExamDate ? format(minTheoreticalExamDate, 'dd/MM/yyyy', { locale: ptBR }) : 'N/A'} (30 dias após o início).`}
-                    </p>
+                    <p>Agendamento bloqueado: O aluno precisa de 40 aulas teóricas concluídas.</p>
+                </div>
+            )}
+            {isTimeConstraintMet && startDate && (
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm flex items-start space-x-2 mb-3">
+                    <Info className="h-4 w-4 mt-1 flex-shrink-0 text-blue-600" />
+                    <p>Informação: O período mínimo de 30 dias seria até {minTheoreticalExamDate ? format(minTheoreticalExamDate, 'dd/MM/yyyy', { locale: ptBR }) : 'N/A'}, mas você pode marcar mesmo assim (para alunos antigos).</p>
                 </div>
             )}
 
             <div className="grid grid-cols-3 gap-4">
               {renderStatusSelect('theoretical_exam_status', 'Status', EXAM_STATUS_OPTIONS, isSaving)}
               {/* A data do exame teórico só pode ser definida se os requisitos forem atendidos */}
-              {renderDateField('theoretical_exam_date', 'Data do Exame', isSaving || !canScheduleTheoreticalExam)}
+              {renderDateField('theoretical_exam_date', 'Data do Exame', isSaving || !isFullyPaid)}
               {renderScoreInput('theoretical_exam_score', 'Pontuação (0-100)', isSaving)}
             </div>
           </div>

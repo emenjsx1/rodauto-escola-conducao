@@ -4,12 +4,14 @@ import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Eye, Send, Clock, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Loader2, Eye, Send, Clock, CheckCircle, XCircle, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { format, isSameDay } from 'date-fns';
 import DataTableFilters from './DataTableFilters';
 import { ExamRequest } from '@/hooks/use-exam-requests';
 import { EnrollmentData } from '@/hooks/use-student-enrollment';
 import ExamRequestModal from './ExamRequestModal';
+import CreateExamModal from './CreateExamModal';
 
 // Tipo de registro na tabela (incluindo dados do aluno e contagem de aulas)
 interface RequestRecord extends ExamRequest {
@@ -39,6 +41,11 @@ const ExamRequestsTable: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<RequestRecord | null>(null);
+  const [isCreateExamModalOpen, setIsCreateExamModalOpen] = useState(false);
+  const [selectedEnrollment, setSelectedEnrollment] = useState<(EnrollmentData & { email: string; total_price: number; amount_paid: number; start_date: string | null }) | null>(null);
+  const [studentSearchTerm, setStudentSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<(EnrollmentData & { email: string; total_price: number; amount_paid: number; start_date: string | null })[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
   
   // Estados de Paginação e Filtro
   const [searchTerm, setSearchTerm] = useState('');
@@ -165,6 +172,43 @@ const ExamRequestsTable: React.FC = () => {
     setDateFilter(undefined);
     setCurrentPage(0);
   };
+
+  const handleSearchStudent = async () => {
+    if (!studentSearchTerm.trim()) {
+      toast.error("Digite um nome ou código de estudante para buscar.");
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const { data, error } = await supabase
+        .from('enrollments')
+        .select('*, email, total_price, amount_paid, start_date')
+        .or(`full_name.ilike.%${studentSearchTerm}%,student_code.ilike.%${studentSearchTerm}%`)
+        .limit(10);
+
+      if (error) throw error;
+
+      if (data && data.length > 0) {
+        setSearchResults(data as any);
+      } else {
+        toast.info("Nenhum aluno encontrado.");
+        setSearchResults([]);
+      }
+    } catch (error) {
+      console.error('Erro ao buscar aluno:', error);
+      toast.error("Erro ao buscar aluno.");
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelectStudent = (enrollment: EnrollmentData & { email: string; total_price: number; amount_paid: number; start_date: string | null }) => {
+    setSelectedEnrollment(enrollment);
+    setIsCreateExamModalOpen(true);
+    setSearchResults([]);
+    setStudentSearchTerm('');
+  };
   
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
@@ -178,6 +222,81 @@ const ExamRequestsTable: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Seção para criar exame diretamente */}
+      <div className="border rounded-lg p-4 bg-muted/50">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-semibold">Marcar Exame Diretamente</h3>
+            <p className="text-sm text-muted-foreground">Marque um exame para um aluno sem precisar de pedido</p>
+          </div>
+        </div>
+        
+        <div className="flex gap-2">
+          <Input
+            id="student-search-input"
+            type="text"
+            placeholder="Buscar por nome ou código do aluno..."
+            value={studentSearchTerm}
+            onChange={(e) => setStudentSearchTerm(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearchStudent()}
+            className="flex-1"
+          />
+          <Button onClick={handleSearchStudent} disabled={isSearching}>
+            {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buscar'}
+          </Button>
+          <Button 
+            onClick={() => {
+              setStudentSearchTerm('');
+              setSearchResults([]);
+              // Foca no campo de busca após limpar
+              setTimeout(() => {
+                const input = document.getElementById('student-search-input');
+                if (input) {
+                  (input as HTMLInputElement).focus();
+                }
+              }, 100);
+            }}
+            variant="outline"
+            size="sm"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Limpar
+          </Button>
+        </div>
+
+        {searchResults.length > 0 && (
+          <div className="mt-4 border rounded-lg max-h-60 overflow-y-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Código</TableHead>
+                  <TableHead>Categoria</TableHead>
+                  <TableHead className="text-right">Ação</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {searchResults.map((enrollment) => (
+                  <TableRow key={enrollment.id}>
+                    <TableCell>{enrollment.full_name}</TableCell>
+                    <TableCell className="font-mono text-sm">{enrollment.student_code}</TableCell>
+                    <TableCell>{enrollment.category}</TableCell>
+                    <TableCell className="text-right">
+                      <Button 
+                        size="sm" 
+                        onClick={() => handleSelectStudent(enrollment)}
+                      >
+                        Selecionar
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+
       <DataTableFilters
         searchTerm={searchTerm}
         onSearchChange={(term) => {
@@ -279,6 +398,22 @@ const ExamRequestsTable: React.FC = () => {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           onUpdate={() => fetchRequests(currentPage, searchTerm, dateFilter)} // Refetch na página atual
+        />
+      )}
+
+      {selectedEnrollment && (
+        <CreateExamModal
+          enrollment={selectedEnrollment}
+          isOpen={isCreateExamModalOpen}
+          onClose={() => {
+            setIsCreateExamModalOpen(false);
+            setSelectedEnrollment(null);
+          }}
+          onUpdate={() => {
+            fetchRequests(currentPage, searchTerm, dateFilter);
+            setIsCreateExamModalOpen(false);
+            setSelectedEnrollment(null);
+          }}
         />
       )}
     </div>

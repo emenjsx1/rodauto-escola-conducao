@@ -39,7 +39,7 @@ serve(async (req) => {
 
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
     const RESEND_TEST_EMAIL = Deno.env.get('RESEND_TEST_EMAIL');
-    const RESEND_FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL') || 'Rodauto <onboarding@resend.dev>'; // Novo: Usa secret ou fallback
+    const RESEND_FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL') || 'Rodauto-Escola de Conducao <rodauto@mozcodes.space>'; // Novo: Usa secret ou fallback
 
     if (!RESEND_API_KEY) {
         console.error('RESEND_API_KEY is not set in Supabase secrets.');

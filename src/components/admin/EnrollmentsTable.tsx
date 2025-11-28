@@ -175,24 +175,69 @@ const EnrollmentsTable: React.FC = () => {
       
       if (newStatus === 'approved') {
           const emailBody = `
-Olá ${enrollment.full_name.split(' ')[0]},
-
-Temos o prazer de informar que o seu pagamento para a inscrição na Rodauto foi APROVADO!
-
-Detalhes da Inscrição:
-- Código de Estudante: ${enrollment.student_code}
-- Categoria: ${enrollment.category}
-- Valor Pago: ${enrollment.amount_paid.toLocaleString('pt-MZ')} MZN
-
-Próximos Passos:
-1. Acesse o Portal do Aluno: ${window.location.origin}/aluno
-2. Use o seu Código de Estudante (${enrollment.student_code}) para entrar.
-3. Comece a registrar suas aulas e a acompanhar seu progresso.
-
-Parabéns e bem-vindo(a) à Rodauto!
-
-Atenciosamente,
-Equipe Rodauto
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); padding: 30px; text-align: center;">
+    <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">RODAUTO</h1>
+    <p style="color: #ffffff; margin: 5px 0 0 0; font-size: 16px;">Escola de Condução</p>
+  </div>
+  
+  <div style="padding: 30px; background-color: #f9fafb;">
+    <h2 style="color: #1f2937; margin-top: 0; font-size: 22px;">Olá ${enrollment.full_name.split(' ')[0]}!</h2>
+    
+    <p style="color: #4b5563; line-height: 1.6; font-size: 16px;">
+      Temos o prazer de informar que o seu pagamento para a inscrição na Rodauto foi <strong>APROVADO</strong>!
+    </p>
+    
+    <div style="background-color: #ffffff; border-left: 4px solid #10b981; padding: 20px; margin: 20px 0; border-radius: 4px;">
+      <h3 style="color: #1f2937; margin-top: 0; font-size: 18px; font-weight: bold;">Detalhes da Inscrição:</h3>
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="padding: 8px 0; color: #6b7280; font-weight: bold; width: 150px;">Código de Estudante:</td>
+          <td style="padding: 8px 0; color: #1f2937; font-family: monospace;">${enrollment.student_code}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #6b7280; font-weight: bold;">Categoria:</td>
+          <td style="padding: 8px 0; color: #1f2937;">${enrollment.category}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #6b7280; font-weight: bold;">Valor Pago:</td>
+          <td style="padding: 8px 0; color: #1f2937; font-weight: bold; font-size: 18px;">${enrollment.amount_paid.toLocaleString('pt-MZ')} MZN</td>
+        </tr>
+      </table>
+    </div>
+    
+    <div style="background-color: #d1fae5; border-left: 4px solid #10b981; padding: 20px; margin: 20px 0; border-radius: 4px;">
+      <h3 style="color: #065f46; margin-top: 0; font-size: 18px; font-weight: bold;">Próximos Passos:</h3>
+      <ol style="color: #047857; line-height: 1.8; padding-left: 20px;">
+        <li>Acesse o Portal do Aluno</li>
+        <li>Use o seu Código de Estudante (<strong>${enrollment.student_code}</strong>) para entrar</li>
+        <li>Comece a registrar suas aulas e a acompanhar seu progresso</li>
+      </ol>
+    </div>
+    
+    <div style="text-align: center; margin: 25px 0;">
+      <a href="${window.location.origin}/aluno" 
+         style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+        Acessar Portal do Aluno
+      </a>
+    </div>
+    
+    <p style="color: #4b5563; line-height: 1.6; font-size: 16px; text-align: center; font-weight: bold;">
+      Parabéns e bem-vindo(a) à Rodauto!
+    </p>
+  </div>
+  
+  <div style="background-color: #f3f4f6; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+    <p style="color: #6b7280; margin: 0; font-size: 14px;">
+      <strong>Rodauto - Escola de Condução</strong><br/>
+      Email: rodauto@mozcodes.space<br/>
+      ${window.location.origin}
+    </p>
+    <p style="color: #9ca3af; margin: 10px 0 0 0; font-size: 12px;">
+      Este é um e-mail automático, por favor não responda.
+    </p>
+  </div>
+</div>
           `.trim();
           
           emailSuccess = await sendNotificationEmail({
@@ -212,18 +257,52 @@ Equipe Rodauto
           
       } else if (newStatus === 'rejected') {
           const emailBody = `
-Olá ${enrollment.full_name.split(' ')[0]},
-
-Lamentamos informar que o seu comprovante de pagamento para a inscrição na Rodauto foi REJEITADO.
-
-Detalhes da Inscrição:
-- Código de Estudante: ${enrollment.student_code}
-
-Ação Necessária:
-Por favor, entre em contato com a secretaria da Rodauto o mais rápido possível para verificar o comprovante e resolver a situação.
-
-Atenciosamente,
-Equipe Rodauto
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); padding: 30px; text-align: center;">
+    <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">RODAUTO</h1>
+    <p style="color: #ffffff; margin: 5px 0 0 0; font-size: 16px;">Escola de Condução</p>
+  </div>
+  
+  <div style="padding: 30px; background-color: #f9fafb;">
+    <h2 style="color: #1f2937; margin-top: 0; font-size: 22px;">Olá ${enrollment.full_name.split(' ')[0]}!</h2>
+    
+    <p style="color: #4b5563; line-height: 1.6; font-size: 16px;">
+      Lamentamos informar que o seu comprovante de pagamento para a inscrição na Rodauto foi <strong>REJEITADO</strong>.
+    </p>
+    
+    <div style="background-color: #ffffff; border-left: 4px solid #dc2626; padding: 20px; margin: 20px 0; border-radius: 4px;">
+      <h3 style="color: #1f2937; margin-top: 0; font-size: 18px; font-weight: bold;">Detalhes da Inscrição:</h3>
+      <p style="color: #4b5563; margin: 10px 0;">
+        <strong>Código de Estudante:</strong> <span style="font-family: monospace;">${enrollment.student_code}</span>
+      </p>
+    </div>
+    
+    <div style="background-color: #fee2e2; border-left: 4px solid #dc2626; padding: 20px; margin: 20px 0; border-radius: 4px;">
+      <h3 style="color: #991b1b; margin-top: 0; font-size: 18px; font-weight: bold;">Ação Necessária:</h3>
+      <p style="color: #7f1d1d; margin: 10px 0 0 0; line-height: 1.6;">
+        Por favor, entre em contato com a secretaria da Rodauto o mais rápido possível para verificar o comprovante e resolver a situação.
+      </p>
+    </div>
+    
+    <div style="text-align: center; margin: 25px 0;">
+      <a href="${window.location.origin}/contactos" 
+         style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+        Contactar Secretaria
+      </a>
+    </div>
+  </div>
+  
+  <div style="background-color: #f3f4f6; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+    <p style="color: #6b7280; margin: 0; font-size: 14px;">
+      <strong>Rodauto - Escola de Condução</strong><br/>
+      Email: rodauto@mozcodes.space<br/>
+      ${window.location.origin}
+    </p>
+    <p style="color: #9ca3af; margin: 10px 0 0 0; font-size: 12px;">
+      Este é um e-mail automático, por favor não responda.
+    </p>
+  </div>
+</div>
           `.trim();
           
           emailSuccess = await sendNotificationEmail({

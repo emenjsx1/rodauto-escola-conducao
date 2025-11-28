@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Send, Search, Info, Mail } from 'lucide-react';
+import { Loader2, Send, Search, Info, Mail, User } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { sendNotificationEmail } from '@/integrations/supabase/functions';
@@ -15,7 +16,7 @@ import { EMAIL_TEMPLATES, getTemplateContent } from '@/lib/email-templates';
 
 // Esquema de validação
 const CommunicationSchema = z.object({
-  studentCode: z.string().min(5, 'O código do estudante é obrigatório.'),
+  studentCode: z.string().min(3, 'Digite pelo menos 3 caracteres para buscar.'),
   subject: z.string().min(5, 'O assunto é obrigatório.'),
   message: z.string().min(10, 'A mensagem é obrigatória.'),
   templateId: z.string().optional(), // Novo campo para o template
@@ -30,6 +31,7 @@ export interface StudentDetails {
     payment_option: 'total' | 'parcelas';
     total_price: number;
     amount_paid: number;
+    student_code: string;
 }
 
 const CommunicationForm: React.FC = () => {
@@ -48,43 +50,69 @@ const CommunicationForm: React.FC = () => {
   const [studentDetails, setStudentDetails] = useState<StudentDetails | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [searchResults, setSearchResults] = useState<(StudentDetails & { student_code: string })[]>([]);
+  const [showSearchResults, setShowSearchResults] = useState(false);
 
-  // Função para buscar detalhes do aluno
-  const fetchStudentDetails = async (code: string) => {
-    if (code.length < 5) {
+  // Função para buscar alunos por nome ou código
+  const searchStudents = async (searchTerm: string) => {
+    if (searchTerm.length < 3) {
+        setSearchResults([]);
+        setShowSearchResults(false);
         setStudentDetails(null);
         return;
     }
+
     setIsSearching(true);
     try {
         const { data, error } = await supabase
             .from('enrollments')
             .select('id, full_name, email, payment_option, total_price, amount_paid, student_code')
-            .eq('student_code', code)
-            .single();
+            .or(`full_name.ilike.%${searchTerm}%,student_code.ilike.%${searchTerm}%`)
+            .limit(10);
 
-        if (error) {
-            if (error.code === 'PGRST116') {
-                setStudentDetails(null);
-                toast.warning("Código de estudante não encontrado.");
-            } else {
-                throw error;
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+            setSearchResults(data as (StudentDetails & { student_code: string })[]);
+            setShowSearchResults(true);
+            
+            // Se houver apenas um resultado, seleciona automaticamente
+            if (data.length === 1) {
+                handleSelectStudent(data[0] as StudentDetails & { student_code: string });
             }
         } else {
-            setStudentDetails(data as StudentDetails);
+            setSearchResults([]);
+            setShowSearchResults(false);
+            setStudentDetails(null);
         }
     } catch (error) {
-        console.error('Error fetching student details:', error);
-        toast.error("Erro ao buscar detalhes do aluno.");
+        console.error('Error searching students:', error);
+        toast.error("Erro ao buscar alunos.");
+        setSearchResults([]);
+        setShowSearchResults(false);
     } finally {
         setIsSearching(false);
     }
   };
 
-  // Efeito para buscar detalhes do aluno ao digitar o código
+  // Função para selecionar um aluno
+  const handleSelectStudent = (student: StudentDetails & { student_code: string }) => {
+    setStudentDetails(student);
+    setValue('studentCode', student.student_code);
+    setSearchResults([]);
+    setShowSearchResults(false);
+  };
+
+  // Efeito para buscar alunos ao digitar
   useEffect(() => {
     const handler = setTimeout(() => {
-        fetchStudentDetails(watchedStudentCode.toUpperCase());
+        if (watchedStudentCode.trim().length >= 3) {
+            searchStudents(watchedStudentCode.trim());
+        } else {
+            setSearchResults([]);
+            setShowSearchResults(false);
+            setStudentDetails(null);
+        }
     }, 500);
     return () => clearTimeout(handler);
   }, [watchedStudentCode]);
@@ -145,26 +173,97 @@ const CommunicationForm: React.FC = () => {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <div className="space-y-2">
-        <Label htmlFor="studentCode">Código do Estudante</Label>
-        <Input 
-          id="studentCode" 
-          placeholder="RDA-2025-XXXX" 
-          {...register('studentCode')} 
-          disabled={isSubmitting}
-        />
+        <Label htmlFor="studentCode">Buscar Aluno (Nome ou Código)</Label>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input 
+            id="studentCode" 
+            placeholder="Digite o nome ou código do aluno (ex: João Silva ou RDA-2025-XXXX)" 
+            {...register('studentCode')} 
+            disabled={isSubmitting}
+            className="pl-10"
+          />
+        </div>
         {errors.studentCode && <p className="text-sm text-destructive">{errors.studentCode.message}</p>}
       </div>
 
       {isSearching && (
         <p className="text-sm text-muted-foreground flex items-center">
-            <Loader2 className="h-4 w-4 mr-1 animate-spin" /> Buscando aluno...
+            <Loader2 className="h-4 w-4 mr-1 animate-spin" /> Buscando alunos...
         </p>
+      )}
+
+      {/* Lista de resultados da busca */}
+      {showSearchResults && searchResults.length > 1 && (
+        <div className="border rounded-lg overflow-hidden">
+          <div className="p-3 bg-muted/50 border-b">
+            <p className="text-sm font-semibold">Resultados da Busca ({searchResults.length})</p>
+            <p className="text-xs text-muted-foreground">Clique em um aluno para selecionar</p>
+          </div>
+          <div className="max-h-60 overflow-y-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Código</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead className="text-right">Ação</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {searchResults.map((student) => (
+                  <TableRow 
+                    key={student.id}
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => handleSelectStudent(student)}
+                  >
+                    <TableCell className="font-medium">{student.full_name}</TableCell>
+                    <TableCell className="font-mono text-sm">{student.student_code}</TableCell>
+                    <TableCell className="text-sm">{student.email}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectStudent(student);
+                        }}
+                      >
+                        <User className="h-4 w-4 mr-1" />
+                        Selecionar
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
       )}
 
       {studentDetails && (
         <div className="p-4 border rounded-lg bg-muted/50 space-y-2">
-            <p className="font-semibold text-primary">Aluno Selecionado:</p>
+            <div className="flex items-center justify-between">
+              <p className="font-semibold text-primary flex items-center">
+                <User className="h-4 w-4 mr-2" /> Aluno Selecionado:
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setStudentDetails(null);
+                  setValue('studentCode', '');
+                  setSearchResults([]);
+                  setShowSearchResults(false);
+                }}
+              >
+                Limpar
+              </Button>
+            </div>
             <p className="text-sm">Nome: <span className="font-medium">{studentDetails.full_name}</span></p>
+            <p className="text-sm">Código: <span className="font-mono font-medium">{studentDetails.student_code}</span></p>
             <p className="text-sm">Email: <span className="font-medium">{studentDetails.email}</span></p>
             
             {isPaymentPartialAndPending && (
@@ -177,10 +276,10 @@ const CommunicationForm: React.FC = () => {
         </div>
       )}
       
-      {!studentDetails && watchedStudentCode.length >= 5 && !isSearching && (
+      {!studentDetails && watchedStudentCode.length >= 3 && !isSearching && searchResults.length === 0 && (
         <div className="p-3 bg-destructive/10 border border-destructive/50 rounded-lg text-sm flex items-start space-x-2">
             <Info className="h-4 w-4 mt-1 flex-shrink-0 text-destructive" />
-            <p>Nenhum aluno encontrado com este código.</p>
+            <p>Nenhum aluno encontrado. Tente buscar por nome ou código do estudante.</p>
         </div>
       )}
       
